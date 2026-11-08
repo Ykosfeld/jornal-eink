@@ -53,12 +53,21 @@ def membros(sessao, cfg, categoria, max_paginas_api=2):
 def _normalizar_formulas(no):
     """Substitui cada fórmula da Wikipédia por um marcador e devolve suas fontes LaTeX."""
     formulas = {}
-    contadores = list(no.select(".mwe-math-element"))
-    contadores.extend(
-        formula for formula in no.find_all("math")
-        if formula.find_parent(class_="mwe-math-element") is None
-    )
+    contadores = []
+    for el in no.find_all(lambda tag: tag.name == "math" or "mwe-math-element" in (tag.get("class") or [])):
+        ancestral = None
+        for p in el.parents:
+            if p is no:
+                break
+            if p.name == "math" or "mwe-math-element" in (p.get("class") or []):
+                ancestral = p
+                break
+        if ancestral is None:
+            contadores.append(el)
+
     for indice, formula in enumerate(contadores):
+        if formula.parent is None:
+            continue
         anotacao = formula.find("annotation", attrs={"encoding": "application/x-tex"})
         imagem = formula.find("img", alt=True)
         latex = (anotacao.get_text() if anotacao else
@@ -207,7 +216,11 @@ def sortear_artigo(sessao, cfg, categorias, usados, usados_ids, rng, filtro=None
                 cat = escolha
                 caminho.append(cat)
                 continue
-            art = buscar_artigo(sessao, cfg, escolha)
+            try:
+                art = buscar_artigo(sessao, cfg, escolha)
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Falha ao processar artigo '%s': %s", escolha, e)
+                break
             if art and art["pageid"] in usados_ids:
                 break  # redirecionou para um artigo já publicado: novo sorteio
             if art and art["chars"] >= cfg["min_caracteres"]:

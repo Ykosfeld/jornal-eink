@@ -75,6 +75,40 @@ class WikipediaQualityTests(unittest.TestCase):
         self.assertIn("F_{23288}", corpo)
         self.assertEqual(corpo.count("<mn>5</mn>"), 1)
 
+    def test_limpar_html_com_math_tag_tendo_classe_mwe_math_element(self):
+        extrato = """
+        <p>A equação mais famosa:
+          <math class="mwe-math-element" xmlns="http://www.w3.org/1998/Math/MathML">
+            <semantics>
+              <mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow>
+              <annotation encoding="application/x-tex">E=mc^2</annotation>
+            </semantics>
+          </math>
+        e outra fórmula simples:
+          <math><semantics><annotation encoding="application/x-tex">F=ma</annotation></semantics></math>
+        .</p>
+        """
+        corpo, _ = limpar_html(extrato, 15000)
+        self.assertEqual(corpo.count("<math"), 2)
+        self.assertIn("E=mc^2", corpo)
+        self.assertIn("F=ma", corpo)
+
+    def test_limpar_html_com_formulas_aninhadas(self):
+        extrato = """
+        <p>Fórmula:
+          <span class="mwe-math-element">
+            <span class="mwe-math-mathml-inline">
+              <math class="mwe-math-element">
+                <annotation encoding="application/x-tex">a + b = c</annotation>
+              </math>
+            </span>
+          </span>
+        .</p>
+        """
+        corpo, _ = limpar_html(extrato, 15000)
+        self.assertEqual(corpo.count("<math"), 1)
+        self.assertIn("a + b = c", corpo)
+
     def test_buscar_artigo_retorna_id_da_revisao_atual(self):
         sessao = SessaoFalsa(Resposta({"query": {"pages": [{
             "pageid": 12, "title": "Artigo redirecionado",
@@ -132,6 +166,22 @@ class WikipediaQualityTests(unittest.TestCase):
             self.assertTrue(filtro.aceitavel(sessao, {"titulo": "C", "revid": 3}))
         self.assertTrue(filtro.disjuntor_acionado)
         self.assertEqual(filtro.sem_filtro, ["A", "B", "C"])
+
+    @patch("src.wikipedia.membros", return_value=(["ArtigoComFalha", "ArtigoBom"], []))
+    @patch("src.wikipedia.buscar_artigo")
+    def test_sortear_artigo_continua_quando_artigo_lanca_excecao(self, buscar, _membros):
+        buscar.side_effect = [
+            ValueError("Cannot replace one element with another when the element to be replaced is not part of a tree."),
+            {"pageid": 99, "titulo": "ArtigoBom", "chars": 500, "revid": 10},
+        ]
+        with self.assertLogs("src.wikipedia", level="WARNING") as cm:
+            artigo = sortear_artigo(
+                object(), configuracao(tentativas=2),
+                ["Raiz"], set(), set(), random.Random(1),
+            )
+        self.assertIsNotNone(artigo)
+        self.assertEqual(artigo["titulo"], "ArtigoBom")
+        self.assertIn("Falha ao processar artigo", cm.output[0])
 
 
 if __name__ == "__main__":
