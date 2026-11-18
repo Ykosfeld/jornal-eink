@@ -70,7 +70,7 @@ def coletar_curiosidades(sessao, cfg, usados, usados_ids, rng, hoje, temas=None,
             pulados[tema] = "falha de rede"
             continue
         if art is None:
-            if diag.get("reprovados_qualidade") or diag.get("curtos"):
+            if diag.get("reprovados_qualidade") or diag.get("curtos") or diag.get("listas"):
                 motivo_pulo = "sem candidatos aprovados no filtro/tamanho"
                 print(f"nenhum candidato passou no filtro/tamanho ({diag}) — tema pulado")
             else:

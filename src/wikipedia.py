@@ -22,6 +22,81 @@ SECOES_IGNORADAS = {
 TAGS_PERMITIDAS = {"p", "h2", "h3", "h4", "ul", "ol", "li", "blockquote", "b", "i", "em", "strong", "sup", "sub", "br"}
 _TEX_COM_ESTILO = re.compile(r"^\{\s*\\(?:displaystyle|textstyle|scriptstyle)\b")
 
+PREFIXOS_LISTA_PADRAO = (
+    "lista de", "listas de", "anexo:", "predefinição:", "predefinicao:",
+    "cronologia d", "discografia d", "filmografia d", "bibliografia d", "videografia d",
+    "prêmios e indicações", "prémios e indicações", "índice d", "indice d", "glossário d", "glossario d",
+    "list of", "lists of", "timeline of", "outline of", "index of", "glossary of",
+)
+SUFIXOS_LISTA_PADRAO = (
+    " discography", " filmography", " bibliography", " videography",
+    " awards and nominations",
+)
+PREFIXOS_SUBCAT_LISTA = (
+    "listas ", "lista de", "cronologias", "discografias", "filmografias",
+    "bibliografias", "videografias", "índices", "glossários",
+    "lists ", "timelines", "discographies", "filmographies",
+)
+PADROES_CATEGORIA_LISTA = (
+    "listas ", "listas de", "lista de", "cronologias", "discografias", "filmografias",
+    "bibliografias", "videografias",
+    "lists of", "lists by", "timelines", "discographies", "filmographies", "bibliographies",
+)
+
+
+def titulo_eh_lista(titulo, prefixos_extras=()):
+    """Detecta se o título indica página de lista, cronologia, discografia ou índice (PT/EN)."""
+    t = str(titulo or "").replace("_", " ").strip().casefold()
+    if not t:
+        return False
+    extras = tuple(str(p).casefold() for p in (prefixos_extras or ()) if p)
+    if t.startswith(PREFIXOS_LISTA_PADRAO) or (extras and t.startswith(extras)):
+        return True
+    return t.endswith(SUFIXOS_LISTA_PADRAO)
+
+
+def subcategoria_eh_lista(subcategoria):
+    """Detecta subcategorias dedicadas a listas para evitar descer nelas durante o sorteio."""
+    s = str(subcategoria or "").replace("_", " ").strip().casefold()
+    return s.startswith(PREFIXOS_SUBCAT_LISTA) or s in {"listas", "lists", "cronologias", "discografias", "filmografias"}
+
+
+def categorias_indicam_lista(categorias):
+    """Verifica se alguma categoria da página a classifica como lista/discografia/filmografia."""
+    for cat in categorias or ():
+        limpa = str(cat or "").split(":", 1)[-1].replace("_", " ").strip().casefold()
+        if limpa in {"listas", "lists", "discografias", "filmografias", "cronologias", "discographies", "filmographies"}:
+            return True
+        if limpa.startswith(PADROES_CATEGORIA_LISTA):
+            return True
+    return False
+
+
+def eh_artigo_lista(art, cfg=None):
+    """Triagem anti-listas em 3 camadas: título, categorias da Wikipédia e proporção estrutural <li> vs <p>."""
+    if not art:
+        return False
+    cfg = cfg or {}
+    if titulo_eh_lista(art.get("titulo", ""), cfg.get("titulos_ignorados_prefixos", ())):
+        return True
+    if categorias_indicam_lista(art.get("categorias") or ()):
+        return True
+
+    html_art = art.get("html") or ""
+    if "<ul" not in html_art and "<ol" not in html_art:
+        return False
+
+    soup = BeautifulSoup(html_art, "lxml")
+    chars_lista = sum(len(el.get_text(strip=True)) for el in soup.find_all(["ul", "ol"]))
+    chars_prosa = sum(len(el.get_text(strip=True)) for el in soup.find_all(["p", "blockquote"]))
+    total_blocos = chars_lista + chars_prosa
+    if total_blocos <= 0:
+        return False
+
+    max_prop = float(cfg.get("max_proporcao_lista", 0.55))
+    min_chars = int(cfg.get("min_caracteres", 2000))
+    return (chars_lista / total_blocos) > max_prop and chars_prosa < min_chars
+
 
 # ---------------------------------------------------------------- API
 
@@ -174,19 +249,21 @@ def garantir_imagem(sessao, art, icfg):
 def buscar_artigo(sessao, cfg, titulo):
     icfg = cfg.get("imagens", {"ativar": False})
     adiar_imagem = bool(cfg.get("adiar_imagem"))
-    d = api(sessao, cfg, action="query", prop="extracts|info|pageimages|revisions", inprop="url",
+    d = api(sessao, cfg, action="query", prop="extracts|info|pageimages|revisions|categories", inprop="url",
             titles=titulo, exlimit=1, redirects=1,
             piprop="thumbnail|name", pithumbsize=icfg.get("thumb", 800), pilicense="free",
-            rvprop="ids", rvlimit=1)
+            rvprop="ids", rvlimit=1, cllimit=50, clshow="!hidden")
     pag = d["query"]["pages"][0]
     if pag.get("missing") or not pag.get("extract"):
         return None
     corpo, total = limpar_html(pag["extract"], cfg["max_caracteres"], cfg.get("mathml", True))
     revisoes = pag.get("revisions", [])
+    categorias = [c.get("title", "") for c in pag.get("categories", []) if isinstance(c, dict) and c.get("title")]
     lang = cfg.get("lang") or ("en" if "en.wikipedia.org" in cfg.get("api", "") else "pt")
     res = {"pageid": pag["pageid"], "titulo": pag["title"], "url": pag["fullurl"],
            "html": corpo, "chars": total, "lang": lang,
            "revid": revisoes[0].get("revid") if revisoes else None,
+           "categorias": categorias,
            "imagem": None if adiar_imagem else baixar_imagem(sessao, pag, icfg)}
     if adiar_imagem:
         res["_pag_imagem"] = {"thumbnail": pag.get("thumbnail"), "pageimage": pag.get("pageimage", "")}
@@ -194,8 +271,10 @@ def buscar_artigo(sessao, cfg, titulo):
 
 
 def artigo_aceitavel(sessao, cfg, art, filtro=None):
-    """Aplica tamanho mínimo e filtro de qualidade a um candidato já carregado."""
+    """Aplica tamanho mínimo, bloqueio de listas e filtro de qualidade a um candidato já carregado."""
     if art["chars"] < cfg["min_caracteres"]:
+        return False
+    if eh_artigo_lista(art, cfg):
         return False
     if filtro is None:
         from .qualidade import FiltroQualidade
@@ -237,11 +316,12 @@ def sortear_artigo(sessao, cfg, categorias, usados, usados_ids, rng, filtro=None
             else:
                 artigos_brutos, subs = membros(sessao, cfg, cat)
                 cache[chave_cat] = (artigos_brutos, subs)
-            artigos = [a for a in artigos_brutos if not a.startswith(ignorados) and a not in usados]
-            if nivel == cfg["profundidade_max"] or not subs:
+            artigos = [a for a in artigos_brutos if not titulo_eh_lista(a, ignorados) and a not in usados]
+            subs_filtradas = [s for s in subs if not subcategoria_eh_lista(s)]
+            if nivel == cfg["profundidade_max"] or not subs_filtradas:
                 opcoes = [("a", a) for a in artigos]
             else:
-                opcoes = [("a", a) for a in artigos] + [("s", s) for s in subs]
+                opcoes = [("a", a) for a in artigos] + [("s", s) for s in subs_filtradas]
             if not opcoes:
                 if diagnostico is not None:
                     diagnostico["vazias"] = diagnostico.get("vazias", 0) + 1
@@ -272,6 +352,10 @@ def sortear_artigo(sessao, cfg, categorias, usados, usados_ids, rng, filtro=None
                 if art["chars"] < cfg["min_caracteres"]:
                     if diagnostico is not None:
                         diagnostico["curtos"] = diagnostico.get("curtos", 0) + 1
+                    continue
+                if eh_artigo_lista(art, cfg_triagem):
+                    if diagnostico is not None:
+                        diagnostico["listas"] = diagnostico.get("listas", 0) + 1
                     continue
                 if not filtro.aceitavel(sessao, art):
                     if diagnostico is not None:

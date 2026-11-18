@@ -328,7 +328,7 @@ def _buscar_melhor_no_idioma(sessao, wcfg, termo, tipo, artista, usados_titulos,
         if titulo_norm in usados_titulos or id_wiki_usado(usados_ids, art["pageid"], lang):
             continue
 
-        categorias = _obter_categorias(sessao, wcfg_triagem, art["pageid"])
+        categorias = art.get("categorias") if art.get("categorias") else _obter_categorias(sessao, wcfg_triagem, art["pageid"])
         if not _eh_artigo_musical(art, categorias):
             continue
 

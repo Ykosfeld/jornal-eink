@@ -12,7 +12,8 @@ wikipedia:
   min_caracteres: 2000    # descarta esboços
   max_caracteres: 15000   # trunca artigos muito longos (em fim de parágrafo)
   tentativas: 8           # sorteios por tema antes de desistir
-  titulos_ignorados_prefixos: ["Lista de", "Listas de", "Anexo:", "Predefinição:"]
+  titulos_ignorados_prefixos: ["Lista de", "Listas de", "Anexo:", "Predefinição:", "Cronologia d", "Discografia d", "Filmografia d", "Bibliografia d", "List of", "Lists of", "Timeline of"]
+  max_proporcao_lista: 0.55  # descarta artigos dominados por itens <li> com pouca prosa <p>
   mathml: true
   filtro_qualidade:
     ativar: true

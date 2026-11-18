@@ -3,7 +3,15 @@ import unittest
 from unittest.mock import patch
 
 from src.qualidade import FiltroQualidade, avaliar_qualidade
-from src.wikipedia import buscar_artigo, limpar_html, sortear_artigo
+from src.wikipedia import (
+    artigo_aceitavel,
+    buscar_artigo,
+    eh_artigo_lista,
+    limpar_html,
+    sortear_artigo,
+    subcategoria_eh_lista,
+    titulo_eh_lista,
+)
 
 
 class Resposta:
@@ -242,6 +250,65 @@ class WikipediaQualityTests(unittest.TestCase):
             ["Raiz"], set(), {("pt", 777)}, random.Random(1),
         )
         self.assertIsNone(art_bloq)
+
+    def test_filtro_anti_listas_tres_camadas(self):
+        # Camada 1: títulos PT/EN (prefixos e sufixos) e subcategorias
+        self.assertTrue(titulo_eh_lista("Cronologia da Segunda Guerra Mundial"))
+        self.assertTrue(titulo_eh_lista("Discografia de Chico Buarque"))
+        self.assertTrue(titulo_eh_lista("List of unsolved problems in physics"))
+        self.assertTrue(titulo_eh_lista("The Beatles discography"))
+        self.assertTrue(titulo_eh_lista("Martin Scorsese filmography"))
+        self.assertFalse(titulo_eh_lista("Teorema Fundamental da Álgebra"))
+
+        self.assertTrue(subcategoria_eh_lista("Listas de matemática"))
+        self.assertTrue(subcategoria_eh_lista("Discografias de músicos britânicos"))
+        self.assertFalse(subcategoria_eh_lista("Físicos do século XX"))
+
+        # Camada 2: categorias da Wikipédia retornadas pela API
+        art_cat_lista = {
+            "titulo": "Obras de Fulano",
+            "chars": 3000,
+            "categorias": ["Categoria:Músicos", "Categoria:Discografias de rock"],
+            "html": "<p>" + (" prosa " * 400) + "</p>",
+        }
+        self.assertTrue(eh_artigo_lista(art_cat_lista, {"min_caracteres": 2000}))
+
+        # Camada 3: proporção estrutural <li> vs <p> (lista disfarçada vs artigo com lista auxiliar)
+        itens_li = "".join(f"<li>Item enumerado número {i} com descrição curta</li>" for i in range(40))
+        art_estrutural_lista = {
+            "titulo": "Campeões Regionais",
+            "chars": 2500,
+            "categorias": ["Categoria:Esporte"],
+            "html": f"<p>Introdução curtinha.</p><ul>{itens_li}</ul>",
+        }
+        self.assertTrue(eh_artigo_lista(art_estrutural_lista, {"min_caracteres": 2000}))
+        self.assertFalse(artigo_aceitavel(object(), {"min_caracteres": 500, "filtro_qualidade": {"ativar": False}}, art_estrutural_lista))
+
+        # Artigo normal com prosa longa (>= min_caracteres) + lista de exemplos deve passar!
+        prosa_rica = "<p>" + ("Explicação científica detalhada sobre o fenômeno físico. " * 45) + "</p>"
+        art_prosa_com_lista = {
+            "titulo": "Efeito Fotoelétrico",
+            "chars": 3500,
+            "categorias": ["Categoria:Física quântica"],
+            "html": f"{prosa_rica}<ul><li>Aplicação 1</li><li>Aplicação 2</li></ul>",
+        }
+        self.assertFalse(eh_artigo_lista(art_prosa_com_lista, {"min_caracteres": 2000}))
+
+    @patch("src.wikipedia.membros", return_value=(["Cronologia da Física", "Eletrodinâmica"], ["Listas de física"]))
+    @patch("src.wikipedia.buscar_artigo")
+    def test_sortear_artigo_ignora_subcategoria_de_listas_e_titulos_lista(self, mock_buscar, _membros):
+        mock_buscar.return_value = {
+            "pageid": 88, "titulo": "Eletrodinâmica", "chars": 2500, "revid": 12,
+            "categorias": ["Categoria:Eletromagnetismo"], "html": "<p>" + ("x" * 2500) + "</p>",
+        }
+        art = sortear_artigo(
+            object(), configuracao(tentativas=2, profundidade_max=2, min_caracteres=500),
+            ["Física"], set(), set(), random.Random(3),
+        )
+        self.assertIsNotNone(art)
+        self.assertEqual(art["titulo"], "Eletrodinâmica")
+        # Garante que nunca tentou buscar 'Cronologia da Física' nem desceu em 'Listas de física'
+        self.assertEqual([c.args[2] for c in mock_buscar.call_args_list], ["Eletrodinâmica"])
 
 
 if __name__ == "__main__":
