@@ -3,9 +3,11 @@ import datetime as dt
 import html
 import json
 from pathlib import Path
+from urllib.parse import quote
 import webbrowser
 
 from .config import resolver_caminho
+from .historico import inferir_lang_registro
 
 
 def coletar_relatorios(pasta_relatorios: Path) -> list[dict]:
@@ -44,14 +46,20 @@ def coletar_historico(caminho_hist: Path) -> list[dict]:
         tema = r.get("tema") or ""
         fonte = r.get("fonte") or ("Wikipédia" if tipo == "wikipedia" else "")
         titulo = r.get("titulo") or ""
+        lang = inferir_lang_registro(r) if tipo == "wikipedia" else (r.get("lang") or "")
         url = r.get("url") or ""
         if not url and tipo == "wikipedia" and titulo:
-            url = f"https://pt.wikipedia.org/wiki/{html.escape(titulo).replace(' ', '_')}"
+            slug = quote(titulo.replace(" ", "_"), safe="()_:,")
+            url = f"https://{lang or 'pt'}.wikipedia.org/wiki/{slug}"
+        elif not url and tipo == "fofoca" and r.get("id"):
+            post_id = str(r["id"]).removeprefix("aita_")
+            if post_id:
+                url = f"https://www.reddit.com/r/AmItheAsshole/comments/{quote(post_id)}/"
         data = r.get("data") or ""
         itens.append({
             "tipo": tipo,
             "tema": tema,
-            "fonte": fonte,
+            "fonte": fonte or ("Reddit · r/AITA" if tipo == "fofoca" else ""),
             "titulo": titulo,
             "url": url,
             "data": data,
@@ -99,8 +107,9 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
     agora = dt.datetime.now().strftime("%d/%m/%Y às %H:%M")
 
     # Injetamos os dados brutos como JSON seguro dentro de script tags para o JS dinâmico
-    json_relatorios = json.dumps(relatorios, ensure_ascii=False)
-    json_historico = json.dumps(historico, ensure_ascii=False)
+    # Escapamos '</' para '<\/' e '<!--' para evitar fechamento prematuro de <script> (XSS / quebra de DOM)
+    json_relatorios = json.dumps(relatorios, ensure_ascii=False).replace("</", "<\\/").replace("<!--", "<\\!--")
+    json_historico = json.dumps(historico, ensure_ascii=False).replace("</", "<\\/").replace("<!--", "<\\!--")
 
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
@@ -121,6 +130,7 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
       --badge-escolha: #2b6cb0;
       --badge-noticia: #744210;
       --badge-dw: #22543d;
+      --badge-fofoca: #6b46c1;
       --alert-bg: #fff5f5;
       --alert-border: #feb2b2;
       --alert-text: #9b2c2c;
@@ -145,6 +155,7 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
         --badge-escolha: #244973;
         --badge-noticia: #5f370e;
         --badge-dw: #1c4532;
+        --badge-fofoca: #553c9a;
         --alert-bg: #2d1818;
         --alert-border: #742a2a;
         --alert-text: #feb2b2;
@@ -451,11 +462,13 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
       padding: 0.15rem 0.45rem;
       border-radius: 3px;
       color: #ffffff;
+      background: var(--badge-wiki);
     }}
     .tag-tipo.wikipedia {{ background: var(--badge-wiki); }}
     .tag-tipo.escolha {{ background: var(--badge-escolha); }}
     .tag-tipo.noticia {{ background: var(--badge-noticia); }}
     .tag-tipo.dw {{ background: var(--badge-dw); }}
+    .tag-tipo.fofoca {{ background: var(--badge-fofoca); }}
 
     .artigo-link {{
       color: var(--text);
@@ -511,7 +524,7 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
       <div class="metric-card">
         <div class="label">Escolhas do Editor</div>
         <div class="value">{stats['por_tipo'].get('escolha', 0)}</div>
-        <div class="detail">{stats['por_tipo'].get('noticia', 0)} notícias · {stats['por_tipo'].get('dw', 0)} DW</div>
+        <div class="detail">{stats['por_tipo'].get('noticia', 0)} notícias · {stats['por_tipo'].get('dw', 0)} DW · {stats['por_tipo'].get('fofoca', 0)} fofocas</div>
       </div>
     </section>
 
@@ -544,6 +557,7 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
           <button class="pill-btn" data-tipo="escolha">Editor</button>
           <button class="pill-btn" data-tipo="noticia">Notícias</button>
           <button class="pill-btn" data-tipo="dw">DW</button>
+          <button class="pill-btn" data-tipo="fofoca">Tribunal</button>
         </div>
       </div>
       <div class="contador-itens" id="contador-visiveis">Mostrando {stats['total_itens_hist']} itens</div>
@@ -680,8 +694,8 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
           const link = it.url ? `<a href="${{escapeHtml(it.url)}}" target="_blank" rel="noopener" class="artigo-link">${{escapeHtml(it.titulo)}}</a>` : escapeHtml(it.titulo);
           rows += `
             <tr>
-              <td style="font-family:var(--font-mono); font-size:0.8rem; color:var(--text-muted);">${{it.data}}</td>
-              <td><span class="tag-tipo ${{it.tipo}}">${{it.tipo}}</span></td>
+              <td style="font-family:var(--font-mono); font-size:0.8rem; color:var(--text-muted);">${{escapeHtml(it.data)}}</td>
+              <td><span class="tag-tipo ${{escapeHtml(it.tipo)}}">${{escapeHtml(it.tipo)}}</span></td>
               <td>${{escapeHtml(temaOuFonte)}}</td>
               <td>${{link}}</td>
             </tr>

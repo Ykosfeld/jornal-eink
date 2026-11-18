@@ -107,6 +107,42 @@ class TestPainel(unittest.TestCase):
         self.assertTrue(destino_html.exists())
         self.assertIn("Teste Painel", destino_html.read_text(encoding="utf-8"))
 
+    def test_url_wikipedia_escapa_apostrofo_e_respeita_idioma_en(self):
+        itens_raw = [
+            {"pageid": 51906, "titulo": "Breakfast at Tiffany's (film)", "tema": "Cinema", "data": "2026-10-18"},
+            {"pageid": 999, "titulo": "Rock 'n' Roll", "tema": "Música", "lang": "en", "data": "2026-10-25"},
+            {"tipo": "fofoca", "id": "aita_abc123", "titulo": "AITA for testing?", "data": "2026-11-01"},
+        ]
+        self.caminho_hist.write_text(json.dumps(itens_raw), encoding="utf-8")
+        itens = coletar_historico(self.caminho_hist)
+        por_titulo = {i["titulo"]: i for i in itens}
+
+        url_tiffany = por_titulo["Breakfast at Tiffany's (film)"]["url"]
+        self.assertEqual(url_tiffany, "https://en.wikipedia.org/wiki/Breakfast_at_Tiffany%27s_(film)")
+        self.assertNotIn("&#x27;", url_tiffany)
+
+        url_rock = por_titulo["Rock 'n' Roll"]["url"]
+        self.assertEqual(url_rock, "https://en.wikipedia.org/wiki/Rock_%27n%27_Roll")
+
+        url_fofoca = por_titulo["AITA for testing?"]["url"]
+        self.assertEqual(url_fofoca, "https://www.reddit.com/r/AmItheAsshole/comments/abc123/")
+
+    def test_escape_fechamento_script_e_suporte_fofoca(self):
+        historico = [{
+            "tipo": "fofoca",
+            "tema": "",
+            "fonte": "Reddit · r/AITA",
+            "titulo": "Título malicioso </script><script>alert(1)</script>",
+            "url": "https://www.reddit.com/r/AmItheAsshole/comments/xyz/",
+            "data": "2026-11-15",
+            "pageid": None,
+        }]
+        html_out = renderizar_painel_html([], historico, {"titulo": "Jornal"})
+        self.assertNotIn("</script><script>alert(1)", html_out)
+        self.assertIn("<\\/script>", html_out)
+        self.assertIn(".tag-tipo.fofoca", html_out)
+        self.assertIn('data-tipo="fofoca"', html_out)
+
 
 if __name__ == "__main__":
     unittest.main()
