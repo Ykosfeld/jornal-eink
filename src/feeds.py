@@ -155,12 +155,99 @@ def url_com_sufixo(url, sufixo):
     return urlunsplit((p.scheme, p.netloc, caminho, "", ""))
 
 
+_APOLLO = "window.__APOLLO_STATE__="
+_JSON_LD_RE = re.compile(
+    r"<script[^>]*\btype\s*=\s*[\"']application/ld\+json[\"'][^>]*>(.*?)</script>",
+    re.I | re.S,
+)
+_TIPOS_ARTIGO_LD = {
+    "article", "newsarticle", "blogposting", "reportagenewsarticle",
+    "analysisnewsarticle", "opinionnewsarticle", "scholarlyarticle", "techarticle",
+}
+
+
+def _coletar_corpos_json_ld(nodo, saida):
+    """Percorre recursivamente estruturas JSON-LD (incluindo listas e @graph) buscando articleBody."""
+    if isinstance(nodo, list):
+        for item in nodo:
+            _coletar_corpos_json_ld(item, saida)
+        return
+    if not isinstance(nodo, dict):
+        return
+
+    corpo = nodo.get("articleBody")
+    if isinstance(corpo, str) and corpo.strip():
+        saida.append(corpo.strip())
+    else:
+        tipos = nodo.get("@type")
+        if isinstance(tipos, str):
+            tipos = [tipos]
+        elif not isinstance(tipos, list):
+            tipos = []
+        if any(str(t).rsplit("/", 1)[-1].casefold() in _TIPOS_ARTIGO_LD for t in tipos):
+            texto_alt = nodo.get("text")
+            if isinstance(texto_alt, str) and texto_alt.strip():
+                saida.append(texto_alt.strip())
+
+    for chave, valor in nodo.items():
+        if chave != "articleBody" and isinstance(valor, (dict, list)):
+            _coletar_corpos_json_ld(valor, saida)
+
+
+def _extrair_json_ld(html_bruto, max_chars):
+    """Extrai o maior articleBody presente em blocos <script type='application/ld+json'>."""
+    if not html_bruto or "application/ld+json" not in html_bruto.lower():
+        return "", 0
+
+    corpos = []
+    for m in _JSON_LD_RE.finditer(html_bruto):
+        trecho = m.group(1).strip()
+        if not trecho:
+            continue
+        try:
+            dados = json.loads(trecho, strict=False)
+        except ValueError:
+            try:
+                dados = json.loads(html.unescape(trecho), strict=False)
+            except ValueError:
+                continue
+        _coletar_corpos_json_ld(dados, corpos)
+
+    if not corpos:
+        return "", 0
+
+    melhor = max(corpos, key=len)
+    melhor_unescaped = html.unescape(melhor).strip()
+    if "<p" in melhor_unescaped.lower():
+        fragmento = melhor_unescaped
+    else:
+        paragrafos = [p.strip() for p in re.split(r"\r?\n+", melhor_unescaped) if p.strip()]
+        fragmento = "".join(f"<p>{html.escape(p)}</p>" for p in paragrafos)
+    return limpar_generico(fragmento, max_chars)
+
+
+def extrair_html_artigo(html_bruto, max_chars, url=None, retornar_doc=False):
+    """Combina Readability e fallback JSON-LD (articleBody) contra truncamento por soft-paywall."""
+    doc = Document(html_bruto, url=url) if url else Document(html_bruto)
+    corpo_rd, chars_rd = limpar_generico(doc.summary(html_partial=True), max_chars)
+    corpo_ld, chars_ld = _extrair_json_ld(html_bruto, max_chars)
+
+    if chars_ld >= 300 and (chars_rd < 500 or chars_ld > chars_rd * 1.3):
+        corpo, total = corpo_ld, chars_ld
+    else:
+        corpo, total = corpo_rd, chars_rd
+
+    if retornar_doc:
+        return corpo, total, doc
+    return corpo, total
+
+
 def _extrair_pagina(sessao, url, max_chars):
     r = sessao.get(url, timeout=30)
     r.raise_for_status()
-    return limpar_generico(Document(r.text).summary(html_partial=True), max_chars)
-
-_APOLLO = "window.__APOLLO_STATE__="
+    if not r.encoding or r.encoding.lower() == "iso-8859-1":
+        r.encoding = r.apparent_encoding
+    return extrair_html_artigo(r.text, max_chars, url=url)
 
 
 def _vocabulario_dw(estado, licao, manuscrito):
@@ -249,10 +336,16 @@ def obter_item(sessao, entrada, nome, cfg):
         if total >= cfg["min_caracteres"]:
             break
 
-    if total < cfg["min_caracteres"]:
-        c2, t2 = limpar_generico(texto_da_entrada(entrada), cfg["max_caracteres"])
-        if t2 > total:
-            corpo, total = c2, t2
+    if cfg.get("extrator") == "dw":
+        if total < cfg["min_caracteres"]:
+            c2, t2 = limpar_generico(texto_da_entrada(entrada), cfg["max_caracteres"])
+            if t2 > total:
+                corpo, total = c2, t2
+    else:
+        # Compara também com o HTML do próprio feed (content:encoded) para não perder texto completo para teaser de paywall
+        c_feed, t_feed = limpar_generico(texto_da_entrada(entrada), cfg["max_caracteres"])
+        if (total < cfg["min_caracteres"] or t_feed > total * 1.2) and t_feed > total:
+            corpo, total = c_feed, t_feed
     if total < 150:
         return None
     d = data_entrada(entrada)

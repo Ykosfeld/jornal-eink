@@ -113,6 +113,59 @@ class FeatureTests(unittest.TestCase):
                 "https://pt.wikipedia.org/wiki/Item_4",
             ])
 
+    def test_extrair_html_artigo_recupera_json_ld_em_soft_paywall(self):
+        import json
+        from src.feeds import extrair_html_artigo
+
+        corpo_completo = "\n\n".join(
+            f"Parágrafo completo número {i} da reportagem investigativa com bastante conteúdo."
+            for i in range(1, 15)
+        )
+        ld_payload = {
+            "@context": "https://schema.org",
+            "@graph": [
+                {"@type": "WebSite", "name": "Jornal Exemplo"},
+                {"@type": "NewsArticle", "headline": "Matéria Fechada", "articleBody": corpo_completo},
+            ],
+        }
+        html_paywall = f"""<!DOCTYPE html>
+        <html lang="pt">
+        <head>
+          <title>Matéria Fechada</title>
+          <script type="application/ld+json">{json.dumps(ld_payload, ensure_ascii=False)}</script>
+        </head>
+        <body>
+          <article><p>Apenas o primeiro parágrafo grátis. Assine para continuar lendo.</p></article>
+        </body>
+        </html>"""
+
+        html_limpo, total = extrair_html_artigo(html_paywall, 8000, url="https://exemplo.com/materia")
+        self.assertGreater(total, 700)
+        self.assertIn("Parágrafo completo número 10", html_limpo)
+        self.assertNotIn("Assine para continuar lendo", html_limpo)
+
+    def test_obter_item_prefere_rss_completo_quando_pagina_trunca_em_paywall(self):
+        from unittest.mock import patch
+        from src.feeds import PADRAO, obter_item
+
+        texto_rss_rico = "".join(
+            f"<p>Parágrafo integral {i} vindo direto do content:encoded do feed Atom.</p>"
+            for i in range(1, 18)
+        )
+        entrada = {
+            "link": "https://exemplo.com/post",
+            "title": "Ensaio Completo no RSS",
+            "content": [{"value": texto_rss_rico}],
+        }
+        # Simula página que retornou 550 chars de aviso de paywall (>= min_caracteres=500, mas muito menor que o RSS!)
+        teaser_html = "<p>" + ("Assine nosso plano premium para ler o restante desta análise exclusiva. " * 8) + "</p>"
+        with patch("src.feeds._extrair_pagina", return_value=(teaser_html, len(teaser_html))):
+            item = obter_item(object(), entrada, "Blog Exemplo", {**PADRAO, "min_caracteres": 500})
+
+        self.assertIsNotNone(item)
+        self.assertIn("vindo direto do content:encoded", item["html"])
+        self.assertGreater(item["chars"], 900)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
-- [] Remover artigos da wikipedia que são listas
+- [x] ~~Remover artigos da wikipedia que são listas~~
 - [x] ~~Ler manuskript do DW Top-Thema~~
-- [] Burlar paywall para noticias via rss feed
+- [x] ~~Burlar paywall para noticias via rss feed~~ (extração JSON-LD `articleBody`, comparação com RSS completo e captura de aba autenticada na extensão)
 - [x] ~~Resolver notação matematica (sugestão: mathML)~~
 - [] Capas terem um tema por mês, talvez mudar o algoritmo
 - [] No mês os artigos da wikipedia seguirem um caminho

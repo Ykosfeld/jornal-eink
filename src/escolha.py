@@ -16,10 +16,8 @@ Links da Wikipédia (em qualquer idioma) usam a API: com imagem e fórmulas, com
 import re
 from urllib.parse import unquote, urlsplit
 
-from readability import Document
-
 from .config import resolver_caminho
-from .feeds import limpar_generico
+from .feeds import extrair_html_artigo
 from .wikipedia import buscar_artigo
 
 PADRAO = {
@@ -73,6 +71,7 @@ def ler_fila(caminho):
             continue
         if e:
             e["idx"] = idx
+            e["_base_dir"] = caminho.parent
             entradas.append(e)
     return linhas, entradas
 
@@ -95,10 +94,41 @@ def _compactar_linhas_fila(linhas):
     return saida
 
 
+def _limpar_snapshots_publicados(fila):
+    """Apaga arquivos HTML temporários dentro de `escolhas_salvas/` referentes a itens já publicados."""
+    caminho_fila = fila["caminho"]
+    pastas_gerenciadas = {
+        resolver_caminho("escolhas_salvas").resolve(),
+        (caminho_fila.parent / "escolhas_salvas").resolve(),
+    }
+    for idx in fila["publicados"]:
+        if not (0 <= idx < len(fila["linhas"])):
+            continue
+        try:
+            ent = interpretar_linha(fila["linhas"][idx])
+        except ValueError:
+            continue
+        arq_rel = ent.get("arquivo_html") if ent else None
+        if not arq_rel:
+            continue
+        for candidato in (caminho_fila.parent / arq_rel, resolver_caminho(arq_rel)):
+            try:
+                resolvido = candidato.resolve()
+            except OSError:
+                continue
+            if resolvido.parent in pastas_gerenciadas and resolvido.is_file():
+                try:
+                    resolvido.unlink()
+                except OSError:
+                    pass
+                break
+
+
 def consumir_fila(fila):
     """Remove da fila só o que foi publicado (comentários e links que falharam ficam)."""
     if not fila["publicados"]:
         return
+    _limpar_snapshots_publicados(fila)
     brutas = [l for i, l in enumerate(fila["linhas"]) if i not in fila["publicados"]]
     restantes = _compactar_linhas_fila(brutas)
     caminho = fila["caminho"]
@@ -145,10 +175,9 @@ def _de_wikipedia(sessao, ecfg, wbase, lang, titulo):
 
 
 def _de_html(url, texto, ecfg, lang=None, do_arquivo=False):
-    doc = Document(texto, url=url)
-    corpo, total = limpar_generico(doc.summary(html_partial=True), ecfg["max_caracteres"])
+    corpo, total, doc = extrair_html_artigo(texto, ecfg["max_caracteres"], url=url, retornar_doc=True)
     if total < ecfg["min_caracteres"]:
-        dica = "" if do_arquivo else " — provável paywall ou página dinâmica; salve a página e use '| @arquivo.html'"
+        dica = "" if do_arquivo else " — provável paywall ou página dinâmica; use a opção 'Salvar conteúdo da aba aberta' na extensão"
         raise ValueError(f"só {total} caracteres extraídos{dica}")
     m = _LANG_HTML.search(texto[:5000])
     titulo = (doc.short_title() or "").strip() or url
@@ -161,7 +190,8 @@ def obter_escolha(sessao, ecfg, wbase, e):
     """HTML fornecido > Wikipédia (API) > download do link. Levanta exceção se não der."""
     url = e["url"]
     if e["arquivo_html"]:
-        caminho = resolver_caminho(e["arquivo_html"])
+        caminho_fila = e.get("_base_dir")
+        caminho = (caminho_fila / e["arquivo_html"]) if (caminho_fila and (caminho_fila / e["arquivo_html"]).is_file()) else resolver_caminho(e["arquivo_html"])
         if not caminho.is_file():
             raise ValueError(f"arquivo HTML não encontrado: {caminho}")
         texto = caminho.read_text(encoding="utf-8", errors="replace")

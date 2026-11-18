@@ -96,6 +96,43 @@
       margin-bottom: 16px; 
     }
 
+    .checkbox-row {
+      margin-bottom: 14px;
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: normal;
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--text-color);
+      cursor: pointer;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 1px 0 0 0;
+      padding: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .checkbox-label input[type="checkbox"]:disabled {
+      cursor: not-allowed;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: #555555;
+      margin-top: 4px;
+      margin-left: 24px;
+    }
+
     button {
       background-color: var(--text-color);
       color: var(--bg-color);
@@ -153,6 +190,14 @@
   <div class="row">
     <label for="comment">Nota do Editor (Opcional)</label>
     <textarea id="comment" placeholder="Escreva seu comentário aqui..."></textarea>
+  </div>
+
+  <div class="row checkbox-row">
+    <label class="checkbox-label" for="captureHtml">
+      <input type="checkbox" id="captureHtml" />
+      <span>Salvar conteúdo da aba aberta (paywall / login)</span>
+    </label>
+    <div id="captureHint" class="hint"></div>
   </div>
   
   <button id="saveBtn">Salvar na Fila</button>

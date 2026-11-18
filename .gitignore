@@ -4,6 +4,7 @@ __pycache__/
 testes/
 relatorios/
 escolha_do_editor.txt
+escolhas_salvas/
 plano-jornal-eink.md
 historico.json
 .env

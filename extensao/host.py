@@ -2,19 +2,22 @@
 import sys
 sys.dont_write_bytecode = True
 
+import datetime as dt
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import struct
 
-# Caminho para o arquivo escolha_do_editor.txt
-# Presume que este script está na pasta 'extensao' e o .txt está na raiz do projeto
+# Caminhos relativos à raiz do projeto
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILE_PATH = os.path.join(BASE_DIR, "escolha_do_editor.txt")
+SAVED_HTML_DIR = os.path.join(BASE_DIR, "escolhas_salvas")
 
 _URL_RE = re.compile(r"^https?://\S+$", re.I)
 _LANG_RE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
+_MAX_HTML_BYTES = 4 * 1024 * 1024  # limite defensivo de 4 MB no disco
 
 
 def sanitizar_comentario(texto):
@@ -24,8 +27,37 @@ def sanitizar_comentario(texto):
     return re.sub(r"\s{2,}", " ", limpo)
 
 
-def salvar_entrada(data, file_path=FILE_PATH):
-    """Valida, higieniza e grava uma entrada em `escolha_do_editor.txt` sem duplicar nem gerar linhas vazias."""
+def _montar_linha(url, comment="", ref_html="", lang=""):
+    partes = [url]
+    if comment:
+        partes.append(comment)
+    if ref_html:
+        partes.append(f"@{ref_html}")
+    if lang:
+        partes.append(f"lang={lang}")
+    return " | ".join(partes)
+
+
+def _gravar_snapshot_html(url, html_content, pasta_destino, pasta_base_fila):
+    pasta = Path(pasta_destino)
+    pasta.mkdir(parents=True, exist_ok=True)
+    carimbo = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+    resumo_hash = hashlib.sha1(url.encode("utf-8")).hexdigest()[:8]
+    nome_arq = f"{carimbo}_{resumo_hash}.html"
+    destino = pasta / nome_arq
+    tmp = destino.with_suffix(".tmp")
+    tmp.write_text(html_content, encoding="utf-8")
+    tmp.replace(destino)
+
+    try:
+        rel = destino.resolve().relative_to(Path(pasta_base_fila).resolve())
+        return rel.as_posix()
+    except ValueError:
+        return f"escolhas_salvas/{nome_arq}"
+
+
+def salvar_entrada(data, file_path=FILE_PATH, saved_dir=None):
+    """Valida, higieniza e grava uma entrada em `escolha_do_editor.txt` (com snapshot HTML opcional)."""
     if not isinstance(data, dict):
         return {"success": False, "error": "Payload inválido"}
 
@@ -40,33 +72,65 @@ def salvar_entrada(data, file_path=FILE_PATH):
     if lang and not _LANG_RE.match(lang):
         return {"success": False, "error": f"Código de idioma inválido: {lang}"}
 
+    html_content = str(data.get("htmlContent") or "").strip()
+    if html_content and len(html_content.encode("utf-8")) > _MAX_HTML_BYTES:
+        return {"success": False, "error": "Conteúdo HTML excede o tamanho máximo permitido (4 MB)"}
+
     caminho = Path(file_path)
-    linhas_existentes = []
-    if caminho.exists():
-        linhas_existentes = caminho.read_text(encoding="utf-8").splitlines()
-        for linha in linhas_existentes:
-            t = linha.strip()
-            if not t or t.startswith("#"):
-                continue
-            url_existente = t.split("|", 1)[0].strip()
-            if url_existente == url:
-                return {"success": True, "duplicate": True}
+    pasta_snapshots = Path(saved_dir) if saved_dir is not None else (caminho.parent / "escolhas_salvas")
 
-    entry = url
-    if comment:
-        entry += f" | {comment}"
-    if lang:
-        entry += f" | lang={lang}"
-
-    # Mantém o arquivo enxuto sem acumular linhas em branco órfãs no início
+    linhas_existentes = caminho.read_text(encoding="utf-8").splitlines() if caminho.exists() else []
     linhas_limpas = [l for l in linhas_existentes if l.strip()]
+
+    indice_existente = None
+    tem_html_existente = False
+    comentario_existente = ""
+    lang_existente = ""
+    for idx, linha in enumerate(linhas_limpas):
+        t = linha.strip()
+        if t.startswith("#"):
+            continue
+        partes = [p.strip() for p in t.split("|")]
+        if partes[0] == url:
+            indice_existente = idx
+            for c in partes[1:]:
+                if c.startswith("@"):
+                    tem_html_existente = True
+                elif c.lower().startswith("lang="):
+                    lang_existente = c.split("=", 1)[1].strip().lower()
+                elif c:
+                    comentario_existente = f"{comentario_existente} · {c}".strip(" ·")
+            break
+
+    if indice_existente is not None:
+        # Se já existe e não estamos adicionando um HTML inédito, evita duplicar e não grava snapshot órfão
+        if not html_content or tem_html_existente:
+            return {"success": True, "duplicate": True, "saved_html": False}
+        ref_html = _gravar_snapshot_html(url, html_content, pasta_snapshots, caminho.parent)
+        linhas_limpas[indice_existente] = _montar_linha(
+            url,
+            comment or comentario_existente,
+            ref_html,
+            lang or lang_existente,
+        )
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        tmp = caminho.with_suffix(".tmp")
+        tmp.write_text("\n".join(linhas_limpas) + "\n", encoding="utf-8")
+        tmp.replace(caminho)
+        return {"success": True, "duplicate": False, "upgraded": True, "saved_html": True, "html_file": ref_html}
+
+    ref_html = ""
+    if html_content:
+        ref_html = _gravar_snapshot_html(url, html_content, pasta_snapshots, caminho.parent)
+
+    entry = _montar_linha(url, comment, ref_html, lang)
     linhas_limpas.append(entry)
 
     caminho.parent.mkdir(parents=True, exist_ok=True)
     tmp = caminho.with_suffix(".tmp")
     tmp.write_text("\n".join(linhas_limpas) + "\n", encoding="utf-8")
     tmp.replace(caminho)
-    return {"success": True, "duplicate": False}
+    return {"success": True, "duplicate": False, "saved_html": bool(ref_html), "html_file": ref_html}
 
 
 def read_message():
