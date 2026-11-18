@@ -290,6 +290,56 @@ class TestFofocas(unittest.TestCase):
         secao = obter_secao_fofocas(self.config_padrao, [], sessao=sessao)
         self.assertIsNone(secao)
 
+    def test_selecionar_dupla_diversa_suporta_quantidade_maior_que_dois(self):
+        pontuados = [
+            (0.95, {"id": "1", "link_flair_text": "Asshole"}),
+            (0.92, {"id": "2", "link_flair_text": "Asshole"}),
+            (0.88, {"id": "3", "link_flair_text": "Not the A-hole"}),
+            (0.82, {"id": "4", "link_flair_text": "Everyone Sucks"}),
+        ]
+        trio = selecionar_dupla_diversa(pontuados, quantidade=3, forcar_diversidade=True)
+        self.assertEqual([c["id"] for c in trio], ["1", "3", "4"])
+
+    def test_higienizacao_markdown_inline_sem_duplo_escape(self):
+        md = "She said **never** &amp; walked *away* from &lt;home&gt;."
+        res = higienizar_markdown_eink(md)
+        self.assertIn("<strong>never</strong>", res)
+        self.assertIn("<em>away</em>", res)
+        self.assertIn("&amp;", res)
+        self.assertNotIn("&amp;amp;", res)
+        self.assertIn("&lt;home&gt;", res)
+
+    def test_fallback_old_reddit_em_403_e_raw_json(self):
+        resp_403 = MagicMock(status_code=403)
+        resp_200 = MagicMock(status_code=200)
+        resp_200.json.return_value = {
+            "data": {
+                "children": [{
+                    "data": {
+                        "id": "ok1",
+                        "title": "AITA &amp; test",
+                        "author": "user1",
+                        "selftext": "word " * 220,
+                        "score": 500,
+                        "upvote_ratio": 0.85,
+                        "num_comments": 120,
+                        "link_flair_text": "Asshole",
+                        "permalink": "/r/AmItheAsshole/comments/ok1/test/",
+                        "over_18": False,
+                    }
+                }]
+            }
+        }
+        sessao = MagicMock()
+        sessao.get.side_effect = [resp_403, resp_200]
+
+        candidatos = buscar_candidatos_reddit(sessao, self.config_padrao)
+        self.assertEqual(len(candidatos), 1)
+        self.assertEqual(candidatos[0]["title"], "AITA & test")
+        urls_chamadas = [c.args[0] for c in sessao.get.call_args_list]
+        self.assertTrue(any("www.reddit.com" in u and "raw_json=1" in u for u in urls_chamadas))
+        self.assertTrue(any("old.reddit.com" in u and "raw_json=1" in u for u in urls_chamadas))
+
 
 if __name__ == "__main__":
     unittest.main()

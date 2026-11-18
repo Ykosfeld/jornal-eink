@@ -21,7 +21,8 @@ p { text-align: justify; margin: 0; text-indent: 1.25em; }
 /* Primeiro parágrafo após títulos, quebras ou blocos isolados sem recuo */
 h1 + p, h2 + p, h3 + p, h4 + p,
 p.tema + p, p.nota + p, p.imagem + p,
-blockquote + p, ul + p, ol + p, table + p { text-indent: 0; }
+blockquote + p, ul + p, ol + p, table + p,
+div > p:first-child { text-indent: 0; }
 
 .tema { font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 0.2em; text-indent: 0; }
 .nota { font-style: italic; text-align: left; border-left: 2px solid #000; padding-left: 0.6em; margin: 0.8em 0; text-indent: 0; page-break-inside: avoid; break-inside: avoid; }
@@ -160,35 +161,37 @@ def montar_epub(cfg, secoes, data, destino, numero_edicao=None, curiosidades=())
 
     planos, n = [], 0
     for secao in secoes:
-        entradas, tempos = [], []
+        entradas, tempos, caps_secao = [], [], []
         for it in secao["itens"]:
             n += 1
-            minutos = minutos_de_leitura(_corpo_item(it, n), cpm)
-            entradas.append((it, f"item_{n:03d}.xhtml", minutos))
+            corpo = _corpo_item(it, n, livro)
+            minutos = minutos_de_leitura(corpo, cpm)
+            arq_cap = f"item_{n:03d}.xhtml"
+            cap = capitulo(arq_cap, it["titulo_toc"], corpo, css, it["lang"])
+            livro.add_item(cap)
+            entradas.append((it, arq_cap, minutos))
             tempos.append(minutos)
-        planos.append((secao, entradas, tempos))
+            caps_secao.append(cap)
+        planos.append((secao, entradas, tempos, caps_secao))
 
-    total_leitura = sum(minutos for _, entradas, _ in planos for _, _, minutos in entradas)
+    total_leitura = sum(minutos for _, entradas, _, _ in planos for _, _, minutos in entradas)
     sumario = None
     if sumario_cfg["ativar"]:
         sumario = _sumario(
             livro, css, cfg, data, numero_edicao,
-            [(s["nome"], entradas) for s, entradas, _ in planos if entradas],
+            [(s["nome"], entradas) for s, entradas, _, _ in planos if entradas],
             total_leitura,
         )
 
-    grupos, n, vazias = [], 0, 0
-    for indice, (s, entradas, tempos) in enumerate(planos, 1):
+    grupos, vazias = [], 0
+    for indice, (s, entradas, tempos, caps_secao) in enumerate(planos, 1):
         usar_divisoria = (
             divisorias_cfg["ativar"] and s.get("divisoria") is not False
             and (not s["itens"] or len(s["itens"]) >= divisorias_cfg["minimo_itens"])
         )
         divisor = _divisoria(livro, css, s, indice, tempos) if usar_divisoria else None
         if s["itens"]:
-            caps = []
-            for it, _, _ in entradas:
-                n += 1
-                caps.append(_capitulo_item(livro, css, it, n))
+            caps = caps_secao
         else:
             if divisor is not None:
                 caps = [divisor]
@@ -219,7 +222,6 @@ def montar_epub(cfg, secoes, data, destino, numero_edicao=None, curiosidades=())
         livro.spine.append(sumario)
     livro.spine += [("nav", "no")] + [c for _, cs, _ in grupos for c in cs] + [controle]
 
-    destino.parent.mkdir(parents=True, exist_ok=True)
     destino.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destino.parent) as pasta_tmp:
         temporario = destino.parent / pasta_tmp / destino.name

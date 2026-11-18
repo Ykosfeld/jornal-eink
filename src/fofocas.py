@@ -15,7 +15,7 @@ import requests
 
 from .config import criar_sessao
 
-USER_AGENT_REDDIT = "linux:jornal-eink:v1.0 (leitor pessoal xteink-x4)"
+USER_AGENT_REDDIT = "linux:jornal-eink:v1.1 (by /u/ykosfeld)"
 
 FLAIRS_VALIDOS: Set[str] = {
     "Asshole",
@@ -66,6 +66,7 @@ class CasoAITA:
     comentario_corpo_html: Optional[str]  # Inglês
     comentario_score: Optional[int]
     frase_martelo_pt: str        # Fechamento criativo em PT-BR
+    url: str = ""                # Permalink completo no Reddit
 
 
 @dataclass
@@ -95,46 +96,59 @@ def validar_config(fcfg: Optional[dict]) -> dict:
 # 1. Coleta na API Pública do Reddit
 # -----------------------------------------------------------------------------
 
-def _fazer_requisicao_reddit(sessao: requests.Session, url: str, timeout: int = 10, max_retries: int = 2) -> Optional[requests.Response]:
-    """Executa requisição GET ao Reddit com headers apropriados e política de retries."""
-    headers = {"User-Agent": USER_AGENT_REDDIT}
-    for tentativa in range(max_retries + 1):
-        try:
-            resp = sessao.get(url, headers=headers, timeout=timeout)
-            if resp.status_code == 200:
-                return resp
-            if resp.status_code in (429, 500, 502, 503, 504):
-                if tentativa < max_retries:
-                    time.sleep(3)
+def _fazer_requisicao_reddit(
+    sessao: requests.Session,
+    url: str,
+    timeout: int = 10,
+    max_retries: int = 2,
+    user_agent: Optional[str] = None,
+) -> Tuple[Optional[requests.Response], str]:
+    """Executa requisição GET ao Reddit com headers apropriados, fallback old.reddit e política de retries."""
+    headers = {"User-Agent": user_agent or USER_AGENT_REDDIT, "Accept": "application/json"}
+    urls_tentativa = [url]
+    if "//www.reddit.com/" in url:
+        urls_tentativa.append(url.replace("//www.reddit.com/", "//old.reddit.com/", 1))
+
+    ultimo_erro = "falha de rede no Reddit"
+    for url_alvo in urls_tentativa:
+        for tentativa in range(max_retries + 1):
+            try:
+                resp = sessao.get(url_alvo, headers=headers, timeout=timeout)
+                if resp.status_code == 200:
+                    return resp, ""
+                ultimo_erro = f"HTTP {resp.status_code} no Reddit"
+                if resp.status_code in (429, 500, 502, 503, 504) and tentativa < max_retries:
+                    time.sleep(2)
                     continue
-            print(f"Aviso Reddit: HTTP {resp.status_code} ao acessar {url}")
-            return None
-        except Exception as e:
-            if tentativa < max_retries:
-                time.sleep(3)
-                continue
-            print(f"Aviso Reddit: falha de rede ao acessar {url} ({e})")
-            return None
-    return None
+                # Se www.reddit.com bloqueou (ex: 403), tenta old.reddit.com antes de desistir
+                break
+            except Exception as e:
+                ultimo_erro = f"falha de rede no Reddit ({type(e).__name__})"
+                if tentativa < max_retries:
+                    time.sleep(2)
+                    continue
+                break
+    print(f"Aviso Reddit: {ultimo_erro} ao acessar {url}")
+    return None, ultimo_erro
 
 
-def buscar_candidatos_reddit(sessao: requests.Session, fcfg: dict) -> List[dict]:
-    """Coleta listagem semanal do subreddit via endpoint top.json."""
+def _buscar_candidatos_reddit_detalhado(sessao: requests.Session, fcfg: dict) -> Tuple[List[dict], str]:
+    """Coleta listagem semanal do subreddit via endpoint top.json devolvendo (candidatos, erro)."""
     subreddit = fcfg.get("subreddit", "AmItheAsshole")
     periodo = fcfg.get("periodo", "week")
     limite = fcfg.get("limite_busca", 100)
-    url = f"https://www.reddit.com/r/{subreddit}/top.json?t={periodo}&limit={limite}"
+    url = f"https://www.reddit.com/r/{subreddit}/top.json?t={periodo}&limit={limite}&raw_json=1"
 
-    resp = _fazer_requisicao_reddit(sessao, url)
+    resp, erro = _fazer_requisicao_reddit(sessao, url, user_agent=fcfg.get("user_agent"))
     if not resp:
-        return []
+        return [], erro
 
     try:
         dados = resp.json()
         children = dados.get("data", {}).get("children", [])
     except Exception as e:
         print(f"Aviso Reddit: erro ao decodificar JSON de candidatos: {e}")
-        return []
+        return [], "JSON inválido do Reddit"
 
     candidatos = []
     for item in children:
@@ -143,25 +157,31 @@ def buscar_candidatos_reddit(sessao: requests.Session, fcfg: dict) -> List[dict]
             continue
         candidatos.append({
             "id": p.get("id", ""),
-            "title": p.get("title", ""),
+            "title": html.unescape(p.get("title", "")),
             "author": p.get("author", "[anônimo]"),
             "selftext": p.get("selftext", ""),
             "score": int(p.get("score") or 0),
             "upvote_ratio": float(p.get("upvote_ratio") or 0.0),
             "num_comments": int(p.get("num_comments") or 0),
-            "link_flair_text": (p.get("link_flair_text") or "").strip(),
+            "link_flair_text": html.unescape(p.get("link_flair_text") or "").strip(),
             "permalink": p.get("permalink", ""),
             "over_18": bool(p.get("over_18", False)),
         })
+    return candidatos, ""
+
+
+def buscar_candidatos_reddit(sessao: requests.Session, fcfg: dict) -> List[dict]:
+    """Coleta listagem semanal do subreddit via endpoint top.json."""
+    candidatos, _ = _buscar_candidatos_reddit_detalhado(sessao, fcfg)
     return candidatos
 
 
-def buscar_top_comment(sessao: requests.Session, permalink: str, max_palavras: int = 140) -> Optional[Tuple[str, str, int]]:
+def buscar_top_comment(sessao: requests.Session, permalink: str, max_palavras: int = 140, user_agent: Optional[str] = None) -> Optional[Tuple[str, str, int]]:
     """Busca o comentário humano mais votado (Voz do Júri) e aplica truncamento seguro."""
     if not permalink:
         return None
-    url = f"https://www.reddit.com{permalink}.json?sort=top&limit=10"
-    resp = _fazer_requisicao_reddit(sessao, url)
+    url = f"https://www.reddit.com{permalink}.json?sort=top&limit=10&raw_json=1"
+    resp, _ = _fazer_requisicao_reddit(sessao, url, user_agent=user_agent)
     if not resp:
         return None
 
@@ -227,14 +247,21 @@ def truncar_comentario_sentenca(texto: str, max_palavras: int = 140) -> str:
     return resultado + " [...]"
 
 
+def _formatar_markdown_inline(texto_escapado: str) -> str:
+    """Converte **negrito** e *itálico* básicos sobre texto já escapado com html.escape."""
+    t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", texto_escapado)
+    t = re.sub(r"(?<!\*)\*([^*\s][^*]*?)\*(?!\*)", r"<em>\1</em>", t)
+    return t
+
+
 def higienizar_markdown_eink(texto_md: str) -> str:
     """Converte markdown simples de relatos do Reddit para HTML limpo para e-ink."""
     if not texto_md:
         return ""
 
-    # Remove zero-width spaces e escapes de quebra
-    t = texto_md.replace("\u200b", "").replace("&#x200B;", "").replace("&amp;#x200B;", "")
-    t = t.replace("\r\n", "\n").replace("\r", "\n")
+    # Desfaz eventual escape prévio da API legada do Reddit antes de escapar de forma uniforme
+    t = html.unescape(texto_md)
+    t = t.replace("\u200b", "").replace("\r\n", "\n").replace("\r", "\n")
 
     # Divide em parágrafos separados por linhas em branco
     blocos = re.split(r'\n\s*\n', t.strip())
@@ -248,12 +275,12 @@ def higienizar_markdown_eink(texto_md: str) -> str:
         # Trata blockquote do Reddit (linhas começando com >)
         linhas = bloco.split("\n")
         linhas_limpas = []
-        is_quote = all(linha.strip().startswith("&gt;") or linha.strip().startswith(">") for linha in linhas if linha.strip())
+        is_quote = all(linha.strip().startswith(">") for linha in linhas if linha.strip())
         for linha in linhas:
             l = linha.strip()
             if is_quote:
-                l = re.sub(r'^(?:&gt;|>)\s*', '', l)
-            linhas_limpas.append(html.escape(l))
+                l = re.sub(r'^>\s*', '', l)
+            linhas_limpas.append(_formatar_markdown_inline(html.escape(l)))
 
         conteudo = " ".join(linhas_limpas).strip()
         if not conteudo:
@@ -381,22 +408,35 @@ def calcular_scores(candidatos: List[dict], fcfg: dict) -> List[Tuple[float, dic
 
 def selecionar_dupla_diversa(candidatos_pontuados: List[Tuple[float, dict]], quantidade: int = 2, forcar_diversidade: bool = True) -> List[dict]:
     """Seleciona até N posts priorizando vereditos diferentes entre si."""
-    if not candidatos_pontuados:
+    if not candidatos_pontuados or quantidade <= 0:
         return []
-    if quantidade <= 1 or len(candidatos_pontuados) == 1:
-        return [candidatos_pontuados[0][1]]
+    if not forcar_diversidade or quantidade == 1:
+        return [c for _, c in candidatos_pontuados[:quantidade]]
 
-    c1 = candidatos_pontuados[0][1]
-    if not forcar_diversidade:
-        return [c1, candidatos_pontuados[1][1]]
+    escolhidos: List[dict] = []
+    indices_usados: Set[int] = set()
+    flairs_vistas: Set[str] = set()
 
-    # Busca o primeiro subsequente com flair diferente
-    for _, c_sub in candidatos_pontuados[1:]:
-        if c_sub["link_flair_text"] != c1["link_flair_text"]:
-            return [c1, c_sub]
+    # 1ª passada: prioriza flairs ainda não representadas
+    for idx, (_, cand) in enumerate(candidatos_pontuados):
+        if len(escolhidos) >= quantidade:
+            break
+        flair = cand.get("link_flair_text", "")
+        if flair not in flairs_vistas:
+            escolhidos.append(cand)
+            indices_usados.add(idx)
+            flairs_vistas.add(flair)
 
-    # Fallback: pega o segundo melhor score
-    return [c1, candidatos_pontuados[1][1]]
+    # 2ª passada (fallback): preenche vagas restantes pelos melhores scores disponíveis
+    if len(escolhidos) < quantidade:
+        for idx, (_, cand) in enumerate(candidatos_pontuados):
+            if len(escolhidos) >= quantidade:
+                break
+            if idx not in indices_usados:
+                escolhidos.append(cand)
+                indices_usados.add(idx)
+
+    return escolhidos
 
 
 # -----------------------------------------------------------------------------
@@ -487,22 +527,24 @@ def gerar_bater_do_martelo(post: dict, comentario_score: Optional[int]) -> str:
 # 6. Orquestrador Principal do Módulo
 # -----------------------------------------------------------------------------
 
-def obter_secao_fofocas(cfg: dict, registros_historico: list, sessao: Optional[requests.Session] = None) -> Optional[SecaoFofocas]:
-    """Ponto de entrada: coleta, filtra, seleciona, busca comentários e monta SecaoFofocas."""
-    fcfg = cfg.get("fofocas") or {}
+def obter_secao_fofocas_com_motivo(
+    cfg: dict, registros_historico: list, sessao: Optional[requests.Session] = None
+) -> Tuple[Optional[SecaoFofocas], str]:
+    """Coleta, filtra, seleciona e monta SecaoFofocas devolvendo (secao, motivo_vazio)."""
+    fcfg = (cfg.get("fofocas") if isinstance(cfg, dict) and "fofocas" in cfg else cfg) or {}
     if not fcfg.get("habilitado", True):
-        return None
+        return None, "desativada"
 
     sessao = sessao or criar_sessao()
     usados_aita = {r["id"] for r in registros_historico if "id" in r and str(r["id"]).startswith("aita_")}
 
-    candidatos_brutos = buscar_candidatos_reddit(sessao, fcfg)
+    candidatos_brutos, erro_rede = _buscar_candidatos_reddit_detalhado(sessao, fcfg)
     if not candidatos_brutos:
-        return None
+        return None, erro_rede or "nenhum post retornado pelo Reddit"
 
     elegiveis = filtrar_elegiveis(candidatos_brutos, usados_aita, fcfg)
     if not elegiveis:
-        return None
+        return None, "sem casos elegíveis após filtros de flair/tamanho/histórico"
 
     pontuados = calcular_scores(elegiveis, fcfg)
     qtd = fcfg.get("quantidade_posts", 2)
@@ -512,11 +554,13 @@ def obter_secao_fofocas(cfg: dict, registros_historico: list, sessao: Optional[r
     casos: List[CasoAITA] = []
     incluir_top = fcfg.get("incluir_top_comment", True)
     max_palavras_c = fcfg.get("max_palavras_comentario", 140)
+    u_agent = fcfg.get("user_agent")
 
     for p in vencedores:
         c_autor, c_corpo, c_score = None, None, None
-        if incluir_top and p.get("permalink"):
-            comment_res = buscar_top_comment(sessao, p["permalink"], max_palavras=max_palavras_c)
+        permalink = p.get("permalink") or ""
+        if incluir_top and permalink:
+            comment_res = buscar_top_comment(sessao, permalink, max_palavras=max_palavras_c, user_agent=u_agent)
             if comment_res:
                 c_autor, c_corpo, c_score = comment_res
 
@@ -532,6 +576,7 @@ def obter_secao_fofocas(cfg: dict, registros_historico: list, sessao: Optional[r
         palavras = p["palavras"]
         tempo_min = max(1, math.ceil(palavras / 200))
         martelo = gerar_bater_do_martelo(p, c_score)
+        url_post = f"https://www.reddit.com{permalink}" if permalink else ""
 
         casos.append(CasoAITA(
             id=f"aita_{p['id']}",
@@ -550,10 +595,11 @@ def obter_secao_fofocas(cfg: dict, registros_historico: list, sessao: Optional[r
             comentario_corpo_html=comentario_higienizado,
             comentario_score=c_score,
             frase_martelo_pt=martelo,
+            url=url_post,
         ))
 
     if not casos:
-        return None
+        return None, "nenhum caso selecionado"
 
     codigos = [MAPA_VEREDITOS.get(c.flair_original, {}).get("codigo", "NTA") for c in casos]
     abertura = gerar_abertura_editorial(codigos, len(casos))
@@ -565,4 +611,10 @@ def obter_secao_fofocas(cfg: dict, registros_historico: list, sessao: Optional[r
         abertura_editorial_pt=abertura,
         casos=casos,
         ponte_transicao_pt=ponte,
-    )
+    ), ""
+
+
+def obter_secao_fofocas(cfg: dict, registros_historico: list, sessao: Optional[requests.Session] = None) -> Optional[SecaoFofocas]:
+    """Ponto de entrada compatível: devolve apenas SecaoFofocas ou None."""
+    secao, _ = obter_secao_fofocas_com_motivo(cfg, registros_historico, sessao=sessao)
+    return secao
