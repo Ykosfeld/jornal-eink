@@ -65,7 +65,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       if (response && response.success) {
         statusDiv.style.color = "green";
-        statusDiv.textContent = "Salvo com sucesso!";
+        const jaExistia = response.data && response.data.duplicate;
+        statusDiv.textContent = jaExistia ? "Link já estava na fila!" : "Salvo com sucesso!";
         setTimeout(() => window.close(), 1500);
       } else {
         statusDiv.style.color = "red";

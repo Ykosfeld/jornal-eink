@@ -77,11 +77,30 @@ def ler_fila(caminho):
     return linhas, entradas
 
 
+def _compactar_linhas_fila(linhas):
+    """Remove linhas em branco órfãs no início/fim e colapsa múltiplas linhas vazias seguidas."""
+    saida = []
+    anterior_vazia = True  # descarta vazias iniciais
+    for linha in linhas:
+        vazia = not linha.strip()
+        if vazia:
+            if not anterior_vazia:
+                saida.append("")
+            anterior_vazia = True
+        else:
+            saida.append(linha)
+            anterior_vazia = False
+    while saida and not saida[-1].strip():
+        saida.pop()
+    return saida
+
+
 def consumir_fila(fila):
     """Remove da fila só o que foi publicado (comentários e links que falharam ficam)."""
     if not fila["publicados"]:
         return
-    restantes = [l for i, l in enumerate(fila["linhas"]) if i not in fila["publicados"]]
+    brutas = [l for i, l in enumerate(fila["linhas"]) if i not in fila["publicados"]]
+    restantes = _compactar_linhas_fila(brutas)
     caminho = fila["caminho"]
     tmp = caminho.with_suffix(".tmp")
     tmp.write_text("\n".join(restantes) + ("\n" if restantes else ""), encoding="utf-8")
