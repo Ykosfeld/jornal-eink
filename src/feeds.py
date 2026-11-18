@@ -4,6 +4,7 @@
 Usado tanto para a seção Notícias quanto para a seção da DW (Deutsch üben).
 """
 import collections
+from concurrent.futures import ThreadPoolExecutor
 import datetime as dt
 import xml.etree.ElementTree as ET
 
@@ -267,14 +268,29 @@ def coletar_noticias(sessao, cfg_usuario, usados_urls, agora):
     limite = agora - dt.timedelta(days=cfg["dias"]) if cfg["dias"] else None
     minimo = dt.datetime.min.replace(tzinfo=UTC)
 
-    filas = []
-    for nome, url in carregar_feeds(sessao, cfg):
+    fontes = carregar_feeds(sessao, cfg)
+    if not fontes:
+        return []
+
+    def _carregar_um_feed(par):
+        nome_cfg, url = par
         try:
-            feed = ler_feed(sessao, url)
+            return nome_cfg, url, ler_feed(sessao, url), None
         except Exception as e:  # noqa: BLE001
-            print(f"  {nome or url}: falha ao ler feed ({e})")
+            return nome_cfg, url, None, e
+
+    if len(fontes) > 1:
+        with ThreadPoolExecutor(max_workers=min(6, len(fontes))) as pool:
+            resultados_feeds = list(pool.map(_carregar_um_feed, fontes))
+    else:
+        resultados_feeds = [_carregar_um_feed(fontes[0])]
+
+    filas = []
+    for nome_cfg, url, feed, erro in resultados_feeds:
+        if erro is not None:
+            print(f"  {nome_cfg or url}: falha ao ler feed ({erro})")
             continue
-        nome = nome or feed.feed.get("title") or url
+        nome = nome_cfg or feed.feed.get("title") or url
         entradas = [(data_entrada(e), e) for e in feed.entries
                     if e.get("link") not in usados_urls]
         entradas = [(d, e) for d, e in entradas if not (limite and d and d < limite)]
@@ -287,10 +303,18 @@ def coletar_noticias(sessao, cfg_usuario, usados_urls, agora):
         ativos = [f for f in filas if f["fila"] and f["n"] < cfg["por_feed"]]
         if not ativos:
             break
-        for f in ativos:
+        vagas = cfg["max_total"] - len(itens)
+        lote = [(f, f["fila"].popleft()) for f in ativos[:vagas]]
+        if len(lote) > 1:
+            with ThreadPoolExecutor(max_workers=min(6, len(lote))) as pool:
+                obtidos = list(pool.map(lambda par: (par[0], obter_item(sessao, par[1], par[0]["nome"], cfg)), lote))
+        else:
+            f0, ent0 = lote[0]
+            obtidos = [(f0, obter_item(sessao, ent0, f0["nome"], cfg))]
+
+        for f, item in obtidos:
             if len(itens) >= cfg["max_total"]:
                 break
-            item = obter_item(sessao, f["fila"].popleft(), f["nome"], cfg)
             if item and item["url"] not in usados_urls:
                 itens.append(item)
                 usados_urls.add(item["url"])
@@ -301,15 +325,24 @@ def coletar_noticias(sessao, cfg_usuario, usados_urls, agora):
 
 def validar_feeds(sessao, cfgs):
     """`cfgs`: lista de configs (notícias, DW). Mostra, por feed, se abre e qual a entrada mais recente."""
+    fontes = []
     for cfg_usuario in cfgs:
         cfg = {**PADRAO, **cfg_usuario}
-        for nome, url in carregar_feeds(sessao, cfg):
-            try:
-                feed = ler_feed(sessao, url)
-                datas = [d for d in map(data_entrada, feed.entries) if d]
-                recente = max(datas).strftime("%d/%m/%Y") if datas else "sem data"
-                marca = "OK  " if feed.entries else "VAZIO"
-                print(f"  {marca} {nome or feed.feed.get('title') or url}: "
-                      f"{len(feed.entries)} entradas, mais recente {recente}")
-            except Exception as e:  # noqa: BLE001
-                print(f"  ERRO {nome or url}: {e}")
+        fontes.extend(carregar_feeds(sessao, cfg))
+    if not fontes:
+        return
+
+    def _checar(par):
+        nome, url = par
+        try:
+            feed = ler_feed(sessao, url)
+            datas = [d for d in map(data_entrada, feed.entries) if d]
+            recente = max(datas).strftime("%d/%m/%Y") if datas else "sem data"
+            marca = "OK  " if feed.entries else "VAZIO"
+            return f"  {marca} {nome or feed.feed.get('title') or url}: {len(feed.entries)} entradas, mais recente {recente}"
+        except Exception as e:  # noqa: BLE001
+            return f"  ERRO {nome or url}: {e}"
+
+    with ThreadPoolExecutor(max_workers=min(6, len(fontes))) as pool:
+        for linha in pool.map(_checar, fontes):
+            print(linha)

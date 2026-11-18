@@ -11,8 +11,14 @@ from .config import resolver_caminho
 from .epub_builder import montar_epub
 from .escolha import coletar_escolhas, consumir_fila
 from .feeds import coletar_noticias
-from .fofocas import obter_secao_fofocas, validar_config as validar_fofocas_config
-from .historico import caminho_historico, carregar_historico, salvar_historico
+from .fofocas import obter_secao_fofocas_com_motivo, validar_config as validar_fofocas_config
+from .historico import (
+    caminho_historico,
+    carregar_historico,
+    chave_id_wiki,
+    inferir_lang_registro,
+    salvar_historico,
+)
 from .itens import item_almanaque, item_curiosidade, item_editor, item_externo, item_fofocas
 from .layout import ErroLayout, fontes_usadas, montar_secoes, resolver_layout
 from .lastfm import priorizar_artigos_musica, validar_config as validar_lastfm_config
@@ -44,8 +50,10 @@ def coletar_curiosidades(sessao, cfg, usados, usados_ids, rng, hoje, temas=None,
     temas = cfg["temas"] if temas is None else temas
     priorizados = priorizados or {}
     artigos, novos, pulados = [], [], {}
+    cache_membros = {}
     for tema, cats in temas.items():
         art = priorizados.get(tema)
+        diag = {}
         if art:
             origem = art.get("caminho", "").split(" · ")[0] if art.get("caminho") else "Personalização"
             print(f"[{tema}] priorizado por {origem}...", end=" ", flush=True)
@@ -55,20 +63,34 @@ def coletar_curiosidades(sessao, cfg, usados, usados_ids, rng, hoje, temas=None,
             if art is None:
                 art = sortear_artigo(
                     sessao, wcfg, cats, usados, usados_ids, rng, filtro_qualidade,
+                    cache_membros=cache_membros, diagnostico=diag,
                 )
         except requests.RequestException as e:
             print(f"falha de rede ({e})")
             pulados[tema] = "falha de rede"
             continue
         if art is None:
-            print("nenhum artigo novo encontrado — tema pulado")
-            pulados[tema] = "esgotada"
+            if diag.get("reprovados_qualidade") or diag.get("curtos"):
+                motivo_pulo = "sem candidatos aprovados no filtro/tamanho"
+                print(f"nenhum candidato passou no filtro/tamanho ({diag}) — tema pulado")
+            else:
+                motivo_pulo = "esgotada"
+                print("nenhum artigo novo encontrado — tema pulado")
+            pulados[tema] = motivo_pulo
             continue
+        lang_art = art.get("lang") or "pt"
         usados.add(art["titulo"])
-        usados_ids.add(art["pageid"])
+        usados_ids.add(chave_id_wiki(art["pageid"], lang_art))
         artigos.append((tema, art))
-        novos.append({"pageid": art["pageid"], "titulo": art["titulo"],
-                      "tema": tema, "data": hoje.isoformat()})
+        reg_novo = {
+            "pageid": art["pageid"],
+            "titulo": art["titulo"],
+            "tema": tema,
+            "data": hoje.isoformat(),
+        }
+        if lang_art != "pt":
+            reg_novo["lang"] = lang_art
+        novos.append(reg_novo)
         extra = ", com imagem" if art.get("imagem") else ""
         print(f'{art["titulo"]}  ({art["caminho"]}, {art["chars"]} chars{extra})')
     return artigos, novos, pulados
@@ -124,9 +146,9 @@ def gerar_edicao(sessao, cfg, semente=None, usar_hist=True, escolhas=()):
     registros = carregar_historico(caminho_hist, hcfg["esquecer_apos_semanas"], hoje) if usar_hist else []
     print(f"Histórico: {len(registros)} item(ns) já publicado(s)" if usar_hist
           else "Histórico desativado (--sem-historico)")
-    # Registros da Wikipedia têm pageid; os de notícias/DW/escolha têm url.
+    # Registros da Wikipedia têm pageid (qualificados por idioma); os de notícias/DW/escolha têm url.
     usados = {r["titulo"] for r in registros if "pageid" in r}
-    usados_ids = {r["pageid"] for r in registros if "pageid" in r}
+    usados_ids = {chave_id_wiki(r["pageid"], inferir_lang_registro(r)) for r in registros if "pageid" in r}
     usados_urls = {r["url"] for r in registros if "url" in r}
 
     coletado, motivos = {}, {}
@@ -141,7 +163,7 @@ def gerar_edicao(sessao, cfg, semente=None, usar_hist=True, escolhas=()):
             usados_urls.add(it["url"])
             if "pageid" in it:                       # só artigos da wiki do sorteio automático
                 usados.add(it["titulo"])
-                usados_ids.add(it["pageid"])
+                usados_ids.add(chave_id_wiki(it["pageid"], it.get("lang", "pt")))
         coletado["editor"] = [item_editor(it) for it in escolha_itens]
         if not escolha_itens:
             motivos["editor"] = "fila vazia ou links com falha"
@@ -164,7 +186,7 @@ def gerar_edicao(sessao, cfg, semente=None, usar_hist=True, escolhas=()):
         if art:
             priorizados["Cinema"] = art
             usados.add(art["titulo"])
-            usados_ids.add(art["pageid"])
+            usados_ids.add(chave_id_wiki(art["pageid"], art.get("lang", "en")))
         elif motivo:
             print(f"Aviso Letterboxd: {motivo}; usando o sorteio normal de Cinema.")
 
@@ -182,7 +204,7 @@ def gerar_edicao(sessao, cfg, semente=None, usar_hist=True, escolhas=()):
         for tema_m, art_m in arts_priorizados.items():
             priorizados[tema_m] = art_m
             usados.add(art_m["titulo"])
-            usados_ids.add(art_m["pageid"])
+            usados_ids.add(chave_id_wiki(art_m["pageid"], art_m.get("lang", "pt")))
         if not arts_priorizados and motivo_fm:
             print(f"Aviso Last.fm: {motivo_fm}; usando o sorteio normal para temas de música.")
     artigos, novos, pulados = coletar_curiosidades(
@@ -220,14 +242,20 @@ def gerar_edicao(sessao, cfg, semente=None, usar_hist=True, escolhas=()):
         fcfg = cfg.get("fofocas") or {}
         if fcfg.get("habilitado", True):
             print("\n[Tribunal do Cotidiano] coletando...")
-            fofocas = obter_secao_fofocas(cfg, registros, sessao=sessao)
+            fofocas, motivo_fofocas = obter_secao_fofocas_com_motivo(cfg, registros, sessao=sessao)
+            if not fofocas and motivo_fofocas:
+                motivos["fofocas"] = motivo_fofocas
         else:
             motivos["fofocas"] = "desativada"
         if fofocas and fofocas.casos:
             coletado["fofocas"] = [item_fofocas(fofocas)]
-            novos += [{"tipo": "fofoca", "id": caso.id, "titulo": caso.titulo,
-                       "data": hoje.isoformat()}
-                      for caso in fofocas.casos]
+            novos += [{
+                "tipo": "fofoca",
+                "id": caso.id,
+                "titulo": caso.titulo,
+                "data": hoje.isoformat(),
+                **({"url": caso.url} if getattr(caso, "url", "") else {}),
+            } for caso in fofocas.casos]
         else:
             motivos.setdefault("fofocas", "sem casos elegíveis ou falha de rede")
     novos += [{"tipo": "escolha", "url": it["url"], "titulo": it["titulo"], "fonte": it["fonte"],

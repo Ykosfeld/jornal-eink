@@ -183,6 +183,66 @@ class WikipediaQualityTests(unittest.TestCase):
         self.assertEqual(artigo["titulo"], "ArtigoBom")
         self.assertIn("Falha ao processar artigo", cm.output[0])
 
+    @patch("src.wikipedia.baixar_imagem")
+    def test_adiar_imagem_baixa_somente_quando_aprovado(self, mock_img):
+        mock_img.return_value = {"bytes": b"jpg", "arquivo": "Foto.jpg"}
+        sessao = SessaoFalsa(Resposta({"query": {"pages": [{
+            "pageid": 55, "title": "Artigo",
+            "fullurl": "https://pt.wikipedia.org/wiki/Artigo",
+            "extract": "<p>Texto longo suficiente para passar no filtro.</p>",
+            "revisions": [{"revid": 789}],
+            "thumbnail": {"source": "https://upload.wikimedia.org/t.jpg", "width": 400, "height": 300},
+            "pageimage": "Foto.jpg",
+        }]}}))
+        cfg = configuracao(adiar_imagem=True, imagens={"ativar": True, "tamanho_min": 150})
+        art = buscar_artigo(sessao, cfg, "Artigo")
+        self.assertIsNone(art["imagem"])
+        mock_img.assert_not_called()
+
+        from src.wikipedia import garantir_imagem
+        garantir_imagem(sessao, art, cfg["imagens"])
+        self.assertEqual(mock_img.call_count, 1)
+        self.assertEqual(art["imagem"]["arquivo"], "Foto.jpg")
+
+    @patch("src.wikipedia.membros", return_value=(["Esboco", "Completo"], []))
+    @patch("src.wikipedia.buscar_artigo")
+    def test_sortear_artigo_usa_cache_membros_e_testa_outros_da_mesma_folha(self, mock_buscar, mock_membros):
+        def side_buscar(sessao, cfg, titulo):
+            if titulo == "Esboco":
+                return {"pageid": 1, "titulo": "Esboco", "chars": 5, "revid": 10}
+            return {"pageid": 2, "titulo": "Completo", "chars": 500, "revid": 20}
+
+        mock_buscar.side_effect = side_buscar
+        cache = {}
+        diag = {}
+        art = sortear_artigo(
+            object(), configuracao(tentativas=1, min_caracteres=50),
+            ["Raiz"], set(), set(), random.Random(0),
+            cache_membros=cache, diagnostico=diag,
+        )
+        self.assertIsNotNone(art)
+        self.assertEqual(art["titulo"], "Completo")
+        self.assertEqual(mock_membros.call_count, 1)
+
+    @patch("src.wikipedia.membros", return_value=(["ArtigoPT"], []))
+    @patch("src.wikipedia.buscar_artigo")
+    def test_pageid_de_outro_idioma_nao_colide_com_ptwiki(self, mock_buscar, _membros):
+        mock_buscar.return_value = {"pageid": 777, "titulo": "ArtigoPT", "chars": 500, "revid": 1, "lang": "pt"}
+        # ID 777 publicado na enwiki não deve bloquear pageid 777 da ptwiki
+        art = sortear_artigo(
+            object(), configuracao(tentativas=1),
+            ["Raiz"], set(), {("en", 777)}, random.Random(1),
+        )
+        self.assertIsNotNone(art)
+        self.assertEqual(art["pageid"], 777)
+
+        # Já ("pt", 777) bloqueia corretamente
+        art_bloq = sortear_artigo(
+            object(), configuracao(tentativas=1),
+            ["Raiz"], set(), {("pt", 777)}, random.Random(1),
+        )
+        self.assertIsNone(art_bloq)
+
 
 if __name__ == "__main__":
     unittest.main()

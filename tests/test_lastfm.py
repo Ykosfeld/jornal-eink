@@ -360,6 +360,98 @@ class LastFmTests(unittest.TestCase):
         self.assertEqual(artigos[0][1]["titulo"], "Radiohead")
         self.assertEqual(novos[0]["pageid"], 42)
         self.assertEqual(novos[0]["tema"], "Música")
+        self.assertNotIn("lang", novos[0])
+
+    def test_rock_com_concerto_e_orquestra_nao_vira_musica_classica(self):
+        beatles = artigo("The Beatles", 29812, lang="pt")
+        beatles["html"] = (
+            "<p>The Beatles foi uma banda de rock britânica formada em Liverpool. "
+            "Realizou seu último concerto no telhado e gravou arranjos com orquestra.</p>"
+        )
+        self.assertTrue(_eh_artigo_musical(beatles, ["Categoria:Bandas de rock britânicas"]))
+        self.assertFalse(_eh_musica_classica(beatles, ["Categoria:Bandas de rock britânicas"]))
+
+    @patch("src.qualidade.avaliar_qualidade", return_value=(4, None))
+    @patch("src.lastfm._obter_categorias", return_value=["Categoria:Bandas de rock"])
+    @patch("src.lastfm.buscar_artigo")
+    @patch("src.lastfm._titulos_candidatos", side_effect=lambda s, w, t, tp, a: [t])
+    def test_nao_duplica_chamada_liftwing_por_idioma(self, _tit, mock_buscar, _cats, mock_lw):
+        from src.qualidade import FiltroQualidade
+        mock_buscar.side_effect = lambda s, w, t: artigo("Radiohead", 10 if w["lang"] == "pt" else 20, revid=500, lang=w["lang"])
+        filtro = FiltroQualidade({"filtro_qualidade": {"ativar": True, "classe_minima": "C"}})
+        cfg_base = {"wikipedia": {"min_caracteres": 300, "max_caracteres": 15000}}
+        escolhido, _ = _avaliar_candidato_bilingue(
+            object(), cfg_base, "Radiohead", "artista", "Radiohead",
+            set(), set(), filtro, {"peso_classe": 2000, "bonus_idioma_pt": 1000},
+        )
+        self.assertIsNotNone(escolhido)
+        # Apenas 1 chamada para PT e 1 para EN (antes eram 4 chamadas ao todo!)
+        self.assertEqual(mock_lw.call_count, 2)
+
+    @patch("src.lastfm._avaliar_candidato_bilingue")
+    @patch("src.lastfm.coletar_scrobbles")
+    def test_curto_circuito_nao_varre_faixas_de_rock_quando_musica_ja_preenchida(
+        self, mock_scrobbles, mock_avaliar
+    ):
+        hoje = dt.date(2026, 10, 14)
+        ts = int(dt.datetime(2026, 10, 10, 12, 0, tzinfo=dt.timezone.utc).timestamp())
+        mock_scrobbles.return_value = {
+            "recenttracks": {
+                "track": [
+                    fake_track("Radiohead", "Airbag", "OK Computer", ts + 10),
+                    fake_track("Radiohead", "Paranoid Android", "OK Computer", ts + 20),
+                    fake_track("Queens of the Stone Age", "No One Knows", "Songs for the Deaf", ts),
+                    fake_track("Queens of the Stone Age", "Go With the Flow", "Songs for the Deaf", ts),
+                ]
+            }
+        }
+
+        chamadas = []
+
+        def fake_av(sessao, cfg, termo, tipo, artista, us_t, us_ids, fq, fmcfg):
+            chamadas.append((tipo, termo, artista))
+            return {**artigo(termo, len(chamadas)), "lang": "pt"}, False
+
+        mock_avaliar.side_effect = fake_av
+        cfg = {
+            "personalizacao_cultural": {
+                "ativar": True,
+                "lastfm": {
+                    "ativar": True,
+                    "usuario": "ykosfeld",
+                    "api_key": "fakekey",
+                    "temas": ["Música", "Música clássica"],
+                },
+            },
+            "wikipedia": {"min_caracteres": 300},
+        }
+        res, _ = priorizar_artigos_musica(
+            object(), cfg, set(), set(), hoje, temas_alvo=["Música", "Música clássica"]
+        )
+        self.assertEqual(res["Música"]["titulo"], "Radiohead")
+        self.assertNotIn("Música clássica", res)
+        # QOTSA foi testado apenas como 'artista' e curto-circuitou seus álbuns/faixas!
+        self.assertEqual(chamadas, [
+            ("artista", "Radiohead", "Radiohead"),
+            ("artista", "Queens of the Stone Age", "Queens of the Stone Age"),
+        ])
+
+    @patch("src.pipeline.sortear_artigo")
+    def test_pipeline_grava_lang_en_no_historico_quando_artigo_em_ingles(self, _sortear):
+        art_en = {
+            **artigo("Steely Dan", 99, lang="en"),
+            "caminho": "Last.fm · Steely Dan (artista)",
+        }
+        cfg = {
+            "wikipedia": {"api": "https://pt.wikipedia.org/w/api.php", "max_caracteres": 1000, "min_caracteres": 300},
+            "imagens": {"ativar": False},
+            "temas": {"Música": []},
+        }
+        _, novos, _ = coletar_curiosidades(
+            object(), cfg, set(), set(), object(), dt.date(2026, 10, 25),
+            priorizados={"Música": art_en},
+        )
+        self.assertEqual(novos[0]["lang"], "en")
 
 
 if __name__ == "__main__":

@@ -3,10 +3,12 @@
 O feed observado pode declarar uma miniatura de 640 px cuja URL contém `960px-`;
 as dimensões declaradas governam o filtro e a URL é mantida para a imagem do dia.
 """
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from functools import lru_cache
 import random
 import re
 import unicodedata
-from datetime import timedelta
 from urllib.parse import quote, unquote, urlsplit
 
 import requests
@@ -42,6 +44,7 @@ def normalizar(texto):
     return "".join(c for c in texto if unicodedata.category(c) != "Mn")
 
 
+@lru_cache(maxsize=512)
 def _regex_termo(termo):
     partes = [re.escape(parte) for parte in normalizar(termo).split()]
     if not partes:
@@ -443,8 +446,12 @@ def coletar_almanaque(sessao, cfg, hoje, semente=None):
     destaque_ativo = destaque_cfg.get("ativar", True)
     idioma = destaque_cfg.get("idioma", "en")
 
-    for data in janela:
-        dia = {}
+    palavras_en = destaque_cfg.get("palavras_chave_en") or {}
+
+    def _coletar_dia(data):
+        dia_local = {}
+        mensagens = []
+        destaque_item = None
         for etiqueta, url in (
             ("onthisday", f"https://pt.wikipedia.org/api/rest_v1/feed/onthisday/all/{data:%m/%d}"),
             ("featured", f"https://pt.wikipedia.org/api/rest_v1/feed/featured/{data:%Y/%m/%d}"),
@@ -460,10 +467,10 @@ def coletar_almanaque(sessao, cfg, hoje, semente=None):
                 }
                 if not esperado.intersection(conteudo):
                     raise ValueError("blocos esperados ausentes na resposta")
-                dia[etiqueta] = conteudo
+                dia_local[etiqueta] = conteudo
             except (requests.RequestException, ValueError) as erro:
-                print(f"[Almanaque] {data.isoformat()} ({etiqueta}): sem dados ({erro})")
-                dia[etiqueta] = {}
+                mensagens.append(f"[Almanaque] {data.isoformat()} ({etiqueta}): sem dados ({erro})")
+                dia_local[etiqueta] = {}
 
         if destaque_ativo:
             url = f"https://{idioma}.wikipedia.org/api/rest_v1/feed/featured/{data:%Y/%m/%d}"
@@ -475,14 +482,23 @@ def coletar_almanaque(sessao, cfg, hoje, semente=None):
                     raise ValueError("resposta não é um objeto JSON")
                 destaque = resposta_en.get("tfa")
                 if isinstance(destaque, dict):
-                    item = _tfa_tematicos(
-                        destaque, data,
-                        destaque_cfg.get("palavras_chave_en") or {},
-                    )
-                    if item:
-                        destaques_candidatos.append(item)
+                    destaque_item = _tfa_tematicos(destaque, data, palavras_en)
             except (requests.RequestException, ValueError) as erro:
-                print(f"[Almanaque] {data.isoformat()} (destaque {idioma}): sem dados ({erro})")
+                mensagens.append(f"[Almanaque] {data.isoformat()} (destaque {idioma}): sem dados ({erro})")
+        return data, dia_local, destaque_item, mensagens
+
+    max_workers = min(6, len(janela))
+    if max_workers > 1:
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            resultados_dias = list(pool.map(_coletar_dia, janela))
+    else:
+        resultados_dias = [_coletar_dia(d) for d in janela]
+
+    for data, dia, destaque_item, mensagens in resultados_dias:
+        for msg in mensagens:
+            print(msg)
+        if destaque_item:
+            destaques_candidatos.append(destaque_item)
         dados_pt.append((data, dia))
 
     palavras_chave = acfg.get("palavras_chave") or {}
@@ -634,9 +650,12 @@ def coletar_almanaque(sessao, cfg, hoje, semente=None):
     rng.shuffle(outros)
     destaques = (tematicos + outros)[:max_destaques]
     destaques.sort(key=lambda x: x["data"])
-    if destaque_cfg.get("verificar_pt"):
-        for item in destaques:
-            _verificar_versao_pt(sessao, item)
+    if destaque_cfg.get("verificar_pt") and destaques:
+        if len(destaques) > 1:
+            with ThreadPoolExecutor(max_workers=min(4, len(destaques))) as pool:
+                list(pool.map(lambda item: _verificar_versao_pt(sessao, item), destaques))
+        else:
+            _verificar_versao_pt(sessao, destaques[0])
     for item in destaques:
         if item["temas"]:
             print(f'Escolha do Editor: {item["url"]} | destaque da semana')

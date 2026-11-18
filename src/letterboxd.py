@@ -9,7 +9,8 @@ from urllib.parse import urlsplit
 import requests
 from bs4 import BeautifulSoup
 
-from .wikipedia import api, artigo_aceitavel, buscar_artigo
+from .historico import id_wiki_usado
+from .wikipedia import api, artigo_aceitavel, buscar_artigo, garantir_imagem
 
 logger = logging.getLogger(__name__)
 
@@ -271,11 +272,13 @@ def priorizar_artigo(sessao, cfg, usados, usados_ids, hoje, filtro_qualidade=Non
 
     api_url = lcfg.get("wikipedia_api") or "https://en.wikipedia.org/w/api.php"
     lang = "en" if "en.wikipedia.org" in api_url else cfg.get("wikipedia", {}).get("lang", "pt")
+    icfg = cfg.get("imagens", {"ativar": False})
     wcfg = {
         **cfg["wikipedia"],
         "api": api_url,
         "lang": lang,
-        "imagens": cfg.get("imagens", {"ativar": False}),
+        "imagens": icfg,
+        "adiar_imagem": True,
     }
     usados_titulos = {_normalizar_rotulo(t.replace("_", " ")) for t in usados}
     creditos_vistos = set()
@@ -329,12 +332,14 @@ def priorizar_artigo(sessao, cfg, usados, usados_ids, hoje, filtro_qualidade=Non
                     if not candidato:
                         continue
                 titulo_candidato = candidato["titulo"]
+                lang_cand = candidato.get("lang") or lang
                 if (_normalizar_rotulo(titulo_candidato.replace("_", " ")) in usados_titulos
-                        or candidato["pageid"] in usados_ids):
+                        or id_wiki_usado(usados_ids, candidato["pageid"], lang_cand)):
                     continue
                 if not artigo_aceitavel(sessao, wcfg, candidato, filtro_qualidade):
                     continue
-                candidato["lang"] = candidato.get("lang") or lang
+                garantir_imagem(sessao, candidato, icfg)
+                candidato["lang"] = lang_cand
                 candidato["caminho"] = f"Letterboxd · {filme['titulo']} ({relacao})"
                 candidato["nota"] = (
                     "Um passarinho azul, verde e laranja me contou que você ia gostar."

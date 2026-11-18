@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import requests
+from requests.adapters import HTTPAdapter
 import yaml
 
 # Raiz do repositório (a pasta que contém main.py e config.yaml).
@@ -26,4 +27,7 @@ def carregar_config(caminho="config.yaml"):
 def criar_sessao():
     sessao = requests.Session()
     sessao.headers.update(HEADERS)
+    adaptador = HTTPAdapter(pool_connections=16, pool_maxsize=16)
+    sessao.mount("https://", adaptador)
+    sessao.mount("http://", adaptador)
     return sessao

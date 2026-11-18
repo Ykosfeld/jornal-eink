@@ -1,4 +1,5 @@
 """Wikipedia: sorteio de artigos por categoria, limpeza de HTML e imagem de destaque."""
+from concurrent.futures import ThreadPoolExecutor
 import io
 import logging
 import re
@@ -7,6 +8,7 @@ from bs4 import BeautifulSoup
 from PIL import Image, ImageOps
 
 from .formulas import converter_formulas
+from .historico import id_wiki_usado
 
 logger = logging.getLogger(__name__)
 CLASSES_QUALIDADE = {"STUB": 1, "START": 2, "C": 3, "B": 4, "GA": 5, "FA": 6}
@@ -65,6 +67,13 @@ def _normalizar_formulas(no):
         if ancestral is None:
             contadores.append(el)
 
+    if not contadores:
+        return formulas
+    texto_existente = no.get_text()
+    prefixo = "WIKIPEDIA_MATH_"
+    while prefixo in texto_existente:
+        prefixo += "_"
+
     for indice, formula in enumerate(contadores):
         if formula.parent is None:
             continue
@@ -77,9 +86,7 @@ def _normalizar_formulas(no):
         latex = latex.strip()
         if not latex:
             continue
-        marcador = f"WIKIPEDIA_MATH_{indice}_PLACEHOLDER"
-        while marcador in str(no):
-            marcador += "_"
+        marcador = f"{prefixo}{indice}_PLACEHOLDER"
         formulas[marcador] = latex
         formula.replace_with(marcador)
     return formulas
@@ -154,8 +161,19 @@ def baixar_imagem(sessao, pag, icfg):
         return None
 
 
+def garantir_imagem(sessao, art, icfg):
+    """Baixa sob demanda a miniatura adiada de um artigo já aprovado."""
+    if not art:
+        return art
+    pag_img = art.pop("_pag_imagem", None)
+    if pag_img is not None and art.get("imagem") is None:
+        art["imagem"] = baixar_imagem(sessao, pag_img, icfg)
+    return art
+
+
 def buscar_artigo(sessao, cfg, titulo):
     icfg = cfg.get("imagens", {"ativar": False})
+    adiar_imagem = bool(cfg.get("adiar_imagem"))
     d = api(sessao, cfg, action="query", prop="extracts|info|pageimages|revisions", inprop="url",
             titles=titulo, exlimit=1, redirects=1,
             piprop="thumbnail|name", pithumbsize=icfg.get("thumb", 800), pilicense="free",
@@ -166,10 +184,13 @@ def buscar_artigo(sessao, cfg, titulo):
     corpo, total = limpar_html(pag["extract"], cfg["max_caracteres"], cfg.get("mathml", True))
     revisoes = pag.get("revisions", [])
     lang = cfg.get("lang") or ("en" if "en.wikipedia.org" in cfg.get("api", "") else "pt")
-    return {"pageid": pag["pageid"], "titulo": pag["title"], "url": pag["fullurl"],
-            "html": corpo, "chars": total, "lang": lang,
-            "revid": revisoes[0].get("revid") if revisoes else None,
-            "imagem": baixar_imagem(sessao, pag, icfg)}
+    res = {"pageid": pag["pageid"], "titulo": pag["title"], "url": pag["fullurl"],
+           "html": corpo, "chars": total, "lang": lang,
+           "revid": revisoes[0].get("revid") if revisoes else None,
+           "imagem": None if adiar_imagem else baixar_imagem(sessao, pag, icfg)}
+    if adiar_imagem:
+        res["_pag_imagem"] = {"thumbnail": pag.get("thumbnail"), "pageimage": pag.get("pageimage", "")}
+    return res
 
 
 def artigo_aceitavel(sessao, cfg, art, filtro=None):
@@ -193,55 +214,101 @@ def avaliar_qualidade_liftwing(sessao, revid, timeout, modelo="ptwiki-articlequa
 
 # ---------------------------------------------------------------- Sorteio
 
-def sortear_artigo(sessao, cfg, categorias, usados, usados_ids, rng, filtro=None):
+def sortear_artigo(sessao, cfg, categorias, usados, usados_ids, rng, filtro=None,
+                   cache_membros=None, diagnostico=None):
     """Escolhe uma raiz, desce aleatoriamente por subcategorias até achar um artigo aceitável."""
     ignorados = tuple(cfg["titulos_ignorados_prefixos"])
     if filtro is None:
         from .qualidade import FiltroQualidade
         filtro = FiltroQualidade(cfg)
+    cache = cache_membros if cache_membros is not None else {}
+    icfg = cfg.get("imagens", {"ativar": False})
+    cfg_triagem = {**cfg, "adiar_imagem": True}
+    amostras_folha = max(1, int(cfg.get("amostras_por_categoria", 3)))
+    lang_padrao = cfg.get("lang") or ("en" if "en.wikipedia.org" in cfg.get("api", "") else "pt")
+
     for _ in range(cfg["tentativas"]):
         cat = rng.choice(categorias)
         caminho = [cat]
         for nivel in range(cfg["profundidade_max"] + 1):
-            artigos, subs = membros(sessao, cfg, cat)
-            artigos = [a for a in artigos if not a.startswith(ignorados) and a not in usados]
+            chave_cat = (cfg.get("api"), cat)
+            if chave_cat in cache:
+                artigos_brutos, subs = cache[chave_cat]
+            else:
+                artigos_brutos, subs = membros(sessao, cfg, cat)
+                cache[chave_cat] = (artigos_brutos, subs)
+            artigos = [a for a in artigos_brutos if not a.startswith(ignorados) and a not in usados]
             if nivel == cfg["profundidade_max"] or not subs:
                 opcoes = [("a", a) for a in artigos]
             else:
                 opcoes = [("a", a) for a in artigos] + [("s", s) for s in subs]
             if not opcoes:
+                if diagnostico is not None:
+                    diagnostico["vazias"] = diagnostico.get("vazias", 0) + 1
                 break
             tipo, escolha = rng.choice(opcoes)
             if tipo == "s":
                 cat = escolha
                 caminho.append(cat)
                 continue
-            try:
-                art = buscar_artigo(sessao, cfg, escolha)
-            except Exception as e:  # noqa: BLE001
-                logger.warning("Falha ao processar artigo '%s': %s", escolha, e)
-                break
-            if art and art["pageid"] in usados_ids:
-                break  # redirecionou para um artigo já publicado: novo sorteio
-            if art and art["chars"] >= cfg["min_caracteres"]:
+
+            # Testa a escolha inicial e, se reprovada, até mais (amostras_folha - 1) artigos já listados na categoria
+            candidatos_folha = [escolha]
+            restantes = [a for a in artigos if a != escolha]
+            if restantes and amostras_folha > 1:
+                extras = rng.sample(restantes, min(len(restantes), amostras_folha - 1))
+                candidatos_folha.extend(extras)
+
+            for titulo_cand in candidatos_folha:
+                try:
+                    art = buscar_artigo(sessao, cfg_triagem, titulo_cand)
+                except Exception as e:  # noqa: BLE001
+                    logger.warning("Falha ao processar artigo '%s': %s", titulo_cand, e)
+                    continue
+                if not art:
+                    continue
+                if id_wiki_usado(usados_ids, art["pageid"], art.get("lang", lang_padrao)):
+                    continue  # redirecionou para um artigo já publicado
+                if art["chars"] < cfg["min_caracteres"]:
+                    if diagnostico is not None:
+                        diagnostico["curtos"] = diagnostico.get("curtos", 0) + 1
+                    continue
                 if not filtro.aceitavel(sessao, art):
-                    break
+                    if diagnostico is not None:
+                        diagnostico["reprovados_qualidade"] = diagnostico.get("reprovados_qualidade", 0) + 1
+                    continue
+                garantir_imagem(sessao, art, icfg)
                 art["caminho"] = " › ".join(caminho)
                 return art
-            break  # artigo curto/vazio: novo sorteio
+            break  # nenhum candidato da folha passou: nova tentativa de caminhada
     return None
 
 
 def validar_categorias(sessao, cfg):
     """Confere se cada categoria existe e mostra quantos artigos/subcategorias tem."""
+    todas_cats = [cat for cats in cfg["temas"].values() for cat in cats]
+    unicas = list(dict.fromkeys(todas_cats))
+
+    def _checar(cat):
+        try:
+            a, s = membros(sessao, cfg["wikipedia"], cat, max_paginas_api=1)
+            return cat, a, s, None
+        except Exception as e:  # noqa: BLE001
+            return cat, None, None, e
+
+    resultados = {}
+    if unicas:
+        with ThreadPoolExecutor(max_workers=min(6, len(unicas))) as pool:
+            for cat, a, s, erro in pool.map(_checar, unicas):
+                resultados[cat] = (a, s, erro)
+
     ruins = 0
     for tema, cats in cfg["temas"].items():
         print(f"\n{tema}")
         for cat in cats:
-            try:
-                a, s = membros(sessao, cfg["wikipedia"], cat, max_paginas_api=1)
-            except Exception as e:  # noqa: BLE001
-                print(f"  ERRO  {cat}: {e}")
+            a, s, erro = resultados[cat]
+            if erro is not None:
+                print(f"  ERRO  {cat}: {erro}")
                 ruins += 1
                 continue
             marca = "OK   " if (a or s) else "VAZIA"

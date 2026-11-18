@@ -8,8 +8,9 @@ from urllib.parse import urlsplit
 
 import requests
 
+from .historico import chave_id_wiki, id_wiki_usado
 from .qualidade import avaliar_qualidade
-from .wikipedia import api, artigo_aceitavel, buscar_artigo
+from .wikipedia import api, artigo_aceitavel, buscar_artigo, garantir_imagem
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +20,7 @@ PADRAO = {
     "api_key": "",
     "janela_dias": 7,
     "max_itens": 10,
+    "max_subitens_por_artista": 4,
     "temas": ["Música", "Música clássica"],
     "bonus_idioma_pt": 1000,
     "peso_classe": 2000,
@@ -39,13 +41,22 @@ _PALAVRAS_MUSICA = {
     }
 }
 
-_PALAVRAS_CLASSICA = {
+_CATEGORIAS_CLASSICA = {
     _normalizar_rotulo(p) for p in {
         "música clássica", "música erudita", "compositores clássicos", "compositores da era clássica",
-        "ópera", "óperas", "sinfonia", "sinfonias", "concerto", "concertos",
-        "classical music", "classical composers", "operas", "symphonies",
+        "compositores barrocos", "compositores românticos", "óperas", "sinfonias", "música de câmara",
+        "pianistas clássicos", "violinistas clássicos", "violoncelistas clássicos", "maestros", "regentes",
+        "classical music", "classical composers", "operas", "symphonies", "chamber music",
         "baroque composers", "romantic composers", "classical pianists", "classical musicians",
-        "conductors", "regentes", "orquestra", "orchestra",
+        "20th-century classical composers", "21st-century classical composers", "conductors (music)",
+    }
+}
+
+_TEXTO_CLASSICA = {
+    _normalizar_rotulo(p) for p in {
+        "música clássica", "música erudita", "compositor clássico", "compositora clássica",
+        "música de câmara", "período barroco", "período romântico",
+        "classical music", "classical composer", "chamber music",
     }
 }
 
@@ -103,20 +114,27 @@ def _extrair_texto(obj):
     return ""
 
 
-def coletar_scrobbles(sessao, config, hoje):
-    """Consulta os scrobbles recentes do usuário na API oficial do Last.fm."""
-    janela_dias = config["janela_dias"]
+def _limites_janela_ts(hoje, janela_dias):
+    """Calcula (inicio_ts, fim_ts) cobrindo até o fim de `hoje` tanto em UTC quanto no fuso local."""
     limite_data = hoje - dt.timedelta(days=janela_dias - 1)
     inicio_dt = dt.datetime(limite_data.year, limite_data.month, limite_data.day, 0, 0, 0, tzinfo=dt.timezone.utc)
-    fim_dt = dt.datetime(hoje.year, hoje.month, hoje.day, 23, 59, 59, tzinfo=dt.timezone.utc)
+    fim_utc = dt.datetime(hoje.year, hoje.month, hoje.day, 23, 59, 59, tzinfo=dt.timezone.utc)
+    fuso_local = dt.datetime.now().astimezone().tzinfo or dt.timezone.utc
+    fim_local = dt.datetime(hoje.year, hoje.month, hoje.day, 23, 59, 59, tzinfo=fuso_local)
+    return int(inicio_dt.timestamp()), max(int(fim_utc.timestamp()), int(fim_local.timestamp()))
+
+
+def coletar_scrobbles(sessao, config, hoje):
+    """Consulta os scrobbles recentes do usuário na API oficial do Last.fm."""
+    inicio_ts, fim_ts = _limites_janela_ts(hoje, config["janela_dias"])
 
     params = {
         "method": "user.getrecenttracks",
         "user": config["usuario"],
         "api_key": config["api_key"],
         "format": "json",
-        "from": str(int(inicio_dt.timestamp())),
-        "to": str(int(fim_dt.timestamp())),
+        "from": str(inicio_ts),
+        "to": str(fim_ts),
         "limit": "200",
     }
     r = sessao.get(config["api_url"], params=params, timeout=30)
@@ -141,9 +159,7 @@ def interpretar_recenttracks(dados, hoje, janela_dias=7, max_itens=10):
     elif not isinstance(raw_tracks, list):
         raw_tracks = []
 
-    limite_data = hoje - dt.timedelta(days=janela_dias - 1)
-    inicio_ts = int(dt.datetime(limite_data.year, limite_data.month, limite_data.day, 0, 0, 0, tzinfo=dt.timezone.utc).timestamp())
-    fim_ts = int(dt.datetime(hoje.year, hoje.month, hoje.day, 23, 59, 59, tzinfo=dt.timezone.utc).timestamp())
+    inicio_ts, fim_ts = _limites_janela_ts(hoje, janela_dias)
 
     agrupados = {}
     for item in raw_tracks:
@@ -273,13 +289,13 @@ def _eh_artigo_musical(art, categorias):
 
 
 def _eh_musica_classica(art, categorias):
-    """Detecta se o artigo ou suas categorias referem-se a música clássica/erudita."""
+    """Detecta se o artigo ou suas categorias referem-se a música clássica/erudita sem falsos positivos de rock/pop."""
     for cat in categorias:
         cat_norm = _normalizar_rotulo(cat)
-        if any(marcador in cat_norm for marcador in _PALAVRAS_CLASSICA):
+        if any(marcador in cat_norm for marcador in _CATEGORIAS_CLASSICA):
             return True
     texto_inicio = _normalizar_rotulo(art.get("html", "")[:800])
-    return any(marcador in texto_inicio for marcador in _PALAVRAS_CLASSICA)
+    return any(marcador in texto_inicio for marcador in _TEXTO_CLASSICA)
 
 
 def _obter_categorias(sessao, wcfg, pageid):
@@ -296,10 +312,12 @@ def _obter_categorias(sessao, wcfg, pageid):
 
 def _buscar_melhor_no_idioma(sessao, wcfg, termo, tipo, artista, usados_titulos, usados_ids, filtro_qualidade):
     """Busca um candidato aceitável no idioma e calcula seu score balanceado."""
-    titulos = _titulos_candidatos(sessao, wcfg, termo, tipo, artista)
+    lang = wcfg.get("lang", "pt")
+    wcfg_triagem = {**wcfg, "adiar_imagem": True}
+    titulos = _titulos_candidatos(sessao, wcfg_triagem, termo, tipo, artista)
     for titulo in titulos:
         try:
-            art = buscar_artigo(sessao, wcfg, titulo)
+            art = buscar_artigo(sessao, wcfg_triagem, titulo)
         except (requests.RequestException, ValueError) as e:
             logger.warning("Falha ao carregar artigo '%s': %s", titulo, e)
             continue
@@ -307,27 +325,30 @@ def _buscar_melhor_no_idioma(sessao, wcfg, termo, tipo, artista, usados_titulos,
             continue
 
         titulo_norm = _normalizar_rotulo(art["titulo"].replace("_", " "))
-        if titulo_norm in usados_titulos or art["pageid"] in usados_ids:
+        if titulo_norm in usados_titulos or id_wiki_usado(usados_ids, art["pageid"], lang):
             continue
 
-        categorias = _obter_categorias(sessao, wcfg, art["pageid"])
+        categorias = _obter_categorias(sessao, wcfg_triagem, art["pageid"])
         if not _eh_artigo_musical(art, categorias):
             continue
 
-        if not artigo_aceitavel(sessao, wcfg, art, filtro_qualidade):
+        if not artigo_aceitavel(sessao, wcfg_triagem, art, filtro_qualidade):
             continue
 
-        art["lang"] = wcfg.get("lang", "pt")
+        art["lang"] = lang
         classica = _eh_musica_classica(art, categorias)
 
         classe = 3  # padrão C se sem filtro
         ativo = getattr(filtro_qualidade, "ativo", False)
         disjuntor = getattr(filtro_qualidade, "disjuntor_acionado", False)
         if ativo and not disjuntor:
-            modelo = "enwiki-articlequality" if art["lang"] == "en" else "ptwiki-articlequality"
-            cfg_filtro = getattr(filtro_qualidade, "config", {})
-            cfg_av = {**cfg_filtro, "modelo": modelo}
-            cl, _ = avaliar_qualidade(sessao, art.get("revid"), cfg_av)
+            obter_cache = getattr(filtro_qualidade, "obter_classe_cache", None)
+            cl = obter_cache(art) if callable(obter_cache) else None
+            if cl is None:
+                modelo = "enwiki-articlequality" if lang == "en" else "ptwiki-articlequality"
+                cfg_filtro = getattr(filtro_qualidade, "config", {})
+                cfg_av = {**cfg_filtro, "modelo": modelo}
+                cl, _ = avaliar_qualidade(sessao, art.get("revid"), cfg_av)
             if cl is not None:
                 classe = cl
 
@@ -398,23 +419,53 @@ def priorizar_artigos_musica(sessao, cfg, usados, usados_ids, hoje, filtro_quali
         return {}, "nenhuma música ouvida na janela configurada"
 
     usados_titulos = {_normalizar_rotulo(t.replace("_", " ")) for t in usados}
+    icfg = cfg.get("imagens", {"ativar": False})
+    max_subitens = max(1, int(fmcfg.get("max_subitens_por_artista", 4)))
     resultado = {}
     precisa_classica = "Música clássica" in temas_alvo
     precisa_musica = "Música" in temas_alvo
+    cache_candidatos = {}
 
-    for art_info in artistas:
-        candidatos = [("artista", art_info["nome"], art_info["nome"])]
+    def _candidatos_do_artista(art_info):
+        itens = [("artista", art_info["nome"], art_info["nome"])]
+        subitens = []
         albuns_ord = sorted(art_info["albuns"].values(), key=lambda x: (x["scrobbles"], x["ultimo_uts"]), reverse=True)
         for alb in albuns_ord:
-            candidatos.append(("álbum", alb["nome"], art_info["nome"]))
+            subitens.append(("álbum", alb["nome"], art_info["nome"]))
         faixas_ord = sorted(art_info["faixas"].values(), key=lambda x: (x["scrobbles"], x["ultimo_uts"]), reverse=True)
         for fx in faixas_ord:
-            candidatos.append(("faixa", fx["nome"], art_info["nome"]))
+            subitens.append(("faixa", fx["nome"], art_info["nome"]))
+        itens.extend(subitens[:max_subitens])
+        return itens
 
-        for tipo, termo, artista_nome in candidatos:
-            artigo, eh_classica = _avaliar_candidato_bilingue(
-                sessao, cfg, termo, tipo, artista_nome, usados_titulos, usados_ids, filtro_qualidade, fmcfg
-            )
+    def _avaliar_com_cache(tipo, termo, artista_nome):
+        chave = (tipo, _normalizar_rotulo(termo), _normalizar_rotulo(artista_nome))
+        if chave in cache_candidatos:
+            art_c, class_c = cache_candidatos[chave]
+            if art_c and (
+                _normalizar_rotulo(art_c["titulo"].replace("_", " ")) in usados_titulos
+                or id_wiki_usado(usados_ids, art_c["pageid"], art_c.get("lang", "pt"))
+            ):
+                return None, False
+            return art_c, class_c
+        art_c, class_c = _avaliar_candidato_bilingue(
+            sessao, cfg, termo, tipo, artista_nome, usados_titulos, usados_ids, filtro_qualidade, fmcfg
+        )
+        cache_candidatos[chave] = (art_c, class_c)
+        return art_c, class_c
+
+    def _registrar_escolha(destino_tema, artigo, artista_nome, tipo):
+        garantir_imagem(sessao, artigo, icfg)
+        artigo["caminho"] = f"Last.fm · {artista_nome} ({tipo})"
+        artigo["nota"] = "Um passarinho vermelho me contou que você andou ouvindo bastante isso ultimamente."
+        resultado[destino_tema] = artigo
+        usados_titulos.add(_normalizar_rotulo(artigo["titulo"].replace("_", " ")))
+        usados_ids.add(chave_id_wiki(artigo["pageid"], artigo.get("lang", "pt")))
+
+    for art_info in artistas:
+        so_falta_classica = precisa_classica and "Música clássica" not in resultado and (not precisa_musica or "Música" in resultado)
+        for tipo, termo, artista_nome in _candidatos_do_artista(art_info):
+            artigo, eh_classica = _avaliar_com_cache(tipo, termo, artista_nome)
             if not artigo:
                 continue
 
@@ -427,40 +478,25 @@ def priorizar_artigos_musica(sessao, cfg, usados, usados_ids, hoje, filtro_quali
             else:
                 if precisa_musica and "Música" not in resultado:
                     destino_tema = "Música"
+                elif so_falta_classica and tipo == "artista":
+                    # O próprio artista já foi confirmado como não erudito: evita varrer álbuns e faixas dele
+                    break
 
             if destino_tema:
-                artigo["caminho"] = f"Last.fm · {artista_nome} ({tipo})"
-                artigo["nota"] = "Um passarinho vermelho me contou que você andou ouvindo bastante isso ultimamente."
-                resultado[destino_tema] = artigo
-                usados_titulos.add(_normalizar_rotulo(artigo["titulo"].replace("_", " ")))
-                usados_ids.add(artigo["pageid"])
+                _registrar_escolha(destino_tema, artigo, artista_nome, tipo)
                 break  # Não seleciona outro item do mesmo artista na mesma edição
 
         if (not precisa_musica or "Música" in resultado) and (not precisa_classica or "Música clássica" in resultado):
             return resultado, ""
 
-    # Se ainda faltar "Música" e só houveram artistas clássicos (ou vice-versa), tenta preencher o tema restante
+    # Se ainda faltar "Música" e só houveram artistas clássicos, reutiliza o cache para preencher o tema restante
     if precisa_musica and "Música" not in resultado:
         for art_info in artistas:
-            candidatos = [("artista", art_info["nome"], art_info["nome"])]
-            albuns_ord = sorted(art_info["albuns"].values(), key=lambda x: (x["scrobbles"], x["ultimo_uts"]), reverse=True)
-            for alb in albuns_ord:
-                candidatos.append(("álbum", alb["nome"], art_info["nome"]))
-            faixas_ord = sorted(art_info["faixas"].values(), key=lambda x: (x["scrobbles"], x["ultimo_uts"]), reverse=True)
-            for fx in faixas_ord:
-                candidatos.append(("faixa", fx["nome"], art_info["nome"]))
-
-            for tipo, termo, artista_nome in candidatos:
-                artigo, _ = _avaliar_candidato_bilingue(
-                    sessao, cfg, termo, tipo, artista_nome, usados_titulos, usados_ids, filtro_qualidade, fmcfg
-                )
+            for tipo, termo, artista_nome in _candidatos_do_artista(art_info):
+                artigo, _ = _avaliar_com_cache(tipo, termo, artista_nome)
                 if not artigo:
                     continue
-                artigo["caminho"] = f"Last.fm · {artista_nome} ({tipo})"
-                artigo["nota"] = "Um passarinho vermelho me contou que você andou ouvindo bastante isso ultimamente."
-                resultado["Música"] = artigo
-                usados_titulos.add(_normalizar_rotulo(artigo["titulo"].replace("_", " ")))
-                usados_ids.add(artigo["pageid"])
+                _registrar_escolha("Música", artigo, artista_nome, tipo)
                 return resultado, ""
 
     if resultado:

@@ -141,6 +141,19 @@ class FiltroQualidade:
         self.reprovados = 0
         self.falhas = 0
         self.sem_filtro = []
+        self._classes = {}
+
+    def _modelo_para_artigo(self, art):
+        if art.get("lang") == "en" or ("url" in art and "en.wikipedia.org" in (art.get("url") or "")):
+            return "enwiki-articlequality"
+        return self.config["modelo"]
+
+    def obter_classe_cache(self, art):
+        """Retorna a classe ordinal já avaliada para o artigo nesta edição, ou None."""
+        revid = art.get("revid")
+        if revid is None:
+            return None
+        return self._classes.get((self._modelo_para_artigo(art), revid))
 
     def aceitavel(self, sessao, art):
         if not self.ativo:
@@ -149,10 +162,10 @@ class FiltroQualidade:
             self._registrar_sem_filtro(art["titulo"])
             return True
         self.avaliados += 1
-        cfg_avaliacao = self.config
-        if art.get("lang") == "en" or ("url" in art and "en.wikipedia.org" in (art.get("url") or "")):
-            cfg_avaliacao = {**self.config, "modelo": "enwiki-articlequality"}
-        classe, erro = avaliar_qualidade(sessao, art.get("revid"), cfg_avaliacao)
+        modelo = self._modelo_para_artigo(art)
+        cfg_avaliacao = self.config if modelo == self.config["modelo"] else {**self.config, "modelo": modelo}
+        revid = art.get("revid")
+        classe, erro = avaliar_qualidade(sessao, revid, cfg_avaliacao)
         if erro:
             self.falhas += 1
             self.falhas_consecutivas += 1
@@ -171,6 +184,8 @@ class FiltroQualidade:
             )
             return True
         self.falhas_consecutivas = 0
+        if classe is not None and revid is not None:
+            self._classes[(modelo, revid)] = classe
         if classe is not None and classe >= self.classe_minima:
             self.aprovados += 1
             return True
