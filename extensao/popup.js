@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const MAX_CHARS = 850000;
             const clone = document.documentElement.cloneNode(true);
             const ruido = clone.querySelectorAll(
-              'script, style, svg, canvas, iframe, noscript, video, audio, link[rel="stylesheet"], link[rel="preload"]'
+              'script:not([type="application/ld+json"]):not(#__NEXT_DATA__), style, svg, canvas, iframe, noscript, video, audio, link[rel="stylesheet"], link[rel="preload"]'
             );
             ruido.forEach(el => el.remove());
             clone.querySelectorAll('[src^="data:"], [srcset], [style]').forEach(el => {
