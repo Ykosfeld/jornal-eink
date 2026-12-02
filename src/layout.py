@@ -3,7 +3,7 @@ import difflib
 from itertools import zip_longest
 
 # Fontes que não são temas da Wikipédia. Não podem ser usadas como nome de tema.
-RESERVADAS = ("noticias", "dw", "editor", "letterboxd", "almanaque", "lastfm", "fofocas")
+RESERVADAS = ("noticias", "dw", "editor", "letterboxd", "almanaque", "lastfm", "fofocas", "cinema_clima")
 ORDENS = ("sequencial", "intercalar")
 
 
@@ -96,7 +96,7 @@ def validar_layout(cfg, secoes):
 
 
 def resolver_layout(cfg):
-    """Resolve e valida `secoes`; garante as seções Almanaque e Fofocas (se habilitada) ao final se omitidas."""
+    """Resolve e valida `secoes`; garante as seções Almanaque, Fofocas e Cinema Clima (se ativas) ao final se omitidas."""
     bruto = cfg.get("secoes")
     if bruto is None:
         bruto = layout_padrao(cfg)
@@ -109,7 +109,22 @@ def resolver_layout(cfg):
         titulo_coluna = fcfg.get("titulo_coluna", "Tribunal do Cotidiano")
         secoes.append({"nome": titulo_coluna, "fontes": ["fofocas"],
                        "ordem": "sequencial", "divisoria": None})
+    ccfg = cfg.get("cinema_clima")
+    if isinstance(ccfg, dict) and ccfg.get("ativo", False) and "cinema_clima" not in fontes_usadas(secoes):
+        titulo_secao = (ccfg.get("titulo_secao") or "Sessão da Semana").strip() or "Sessão da Semana"
+        secoes.append({"nome": titulo_secao, "fontes": ["cinema_clima"],
+                       "ordem": "sequencial", "divisoria": None})
     return secoes
+
+
+def remover_fonte_layout(secoes, fonte_alvo):
+    """Remove `fonte_alvo` das seções do layout e descarta seções que ficarem sem fontes."""
+    saida = []
+    for s in secoes:
+        restantes = [f for f in s["fontes"] if f != fonte_alvo]
+        if restantes:
+            saida.append({**s, "fontes": restantes})
+    return saida
 
 
 def fontes_usadas(secoes):

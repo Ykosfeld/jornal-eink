@@ -281,6 +281,17 @@ fofocas:
     "No A-holes here": 1.15
     "Not the A-hole": 1.00
 
+# Feature "Clima da Sessão" — Leitura de ambientação para o Desafio de 52 Filmes (Temporada 2027)
+cinema_clima:
+  ativo: true
+  manifesto: "dados/cinema_semanal.yaml"
+  titulo_secao: "Sessão da Semana"
+  idiomas_fallback: ["pt", "en"]
+  min_palavras: 350
+  max_palavras: 3500
+  exibir_angulo: false          # se true, exibe um subtítulo sutil com o ângulo editorial
+  exibir_card_sem_texto: true   # comportamento no Nível 3
+
 # ---------------------------------------------------------------------------
 # Layout do jornal: seções (colunas) × fontes. ACRESCENTAR ao final do config.yaml.
 # Fontes válidas: qualquer chave de `temas:` + as reservadas: editor, noticias, dw, almanaque (letterboxd: futuro).

@@ -44,9 +44,12 @@ def coletar_historico(caminho_hist: Path) -> list[dict]:
         if not tipo:
             tipo = "wikipedia"
         tema = r.get("tema") or ""
+        if not tema and tipo == "cinema_clima" and r.get("filme"):
+            sem = r.get("semana")
+            tema = f"Sem. {sem} · {r['filme']}" if sem else r["filme"]
         fonte = r.get("fonte") or ("Wikipédia" if tipo == "wikipedia" else "")
         titulo = r.get("titulo") or ""
-        lang = inferir_lang_registro(r) if tipo == "wikipedia" else (r.get("lang") or "")
+        lang = inferir_lang_registro(r) if tipo in ("wikipedia", "cinema_clima") else (r.get("lang") or "")
         url = r.get("url") or ""
         if not url and tipo == "wikipedia" and titulo:
             slug = quote(titulo.replace(" ", "_"), safe="()_:,")
@@ -59,7 +62,7 @@ def coletar_historico(caminho_hist: Path) -> list[dict]:
         itens.append({
             "tipo": tipo,
             "tema": tema,
-            "fonte": fonte or ("Reddit · r/AITA" if tipo == "fofoca" else ""),
+            "fonte": fonte or ("Reddit · r/AITA" if tipo == "fofoca" else ("Sessão da Semana" if tipo == "cinema_clima" else "")),
             "titulo": titulo,
             "url": url,
             "data": data,
@@ -131,6 +134,7 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
       --badge-noticia: #744210;
       --badge-dw: #22543d;
       --badge-fofoca: #6b46c1;
+      --badge-cinema: #9c4221;
       --alert-bg: #fff5f5;
       --alert-border: #feb2b2;
       --alert-text: #9b2c2c;
@@ -156,6 +160,7 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
         --badge-noticia: #5f370e;
         --badge-dw: #1c4532;
         --badge-fofoca: #553c9a;
+        --badge-cinema: #7b341e;
         --alert-bg: #2d1818;
         --alert-border: #742a2a;
         --alert-text: #feb2b2;
@@ -469,6 +474,7 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
     .tag-tipo.noticia {{ background: var(--badge-noticia); }}
     .tag-tipo.dw {{ background: var(--badge-dw); }}
     .tag-tipo.fofoca {{ background: var(--badge-fofoca); }}
+    .tag-tipo.cinema_clima {{ background: var(--badge-cinema); }}
 
     .artigo-link {{
       color: var(--text);
@@ -558,6 +564,7 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
           <button class="pill-btn" data-tipo="noticia">Notícias</button>
           <button class="pill-btn" data-tipo="dw">DW</button>
           <button class="pill-btn" data-tipo="fofoca">Tribunal</button>
+          <button class="pill-btn" data-tipo="cinema_clima">Cinema</button>
         </div>
       </div>
       <div class="contador-itens" id="contador-visiveis">Mostrando {stats['total_itens_hist']} itens</div>
@@ -626,6 +633,8 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
           const arqNome = rel.arquivo || '';
           const q = rel.qualidade || {{}};
           const qResumo = q.backend ? `Qualidade (${{q.backend}}): ${{q.aprovados || 0}} aprovados / ${{q.avaliados || 0}} avaliados (min ${{q.classe_minima || 'C'}})` : '';
+          const cc = rel.cinema_clima || null;
+          const ccResumo = cc ? `Sessão Sem. ${{cc.semana}}: ${{cc.filme || '—'}} · ${{cc.nivel || '—'}}${{cc.fonte ? ` (${{cc.fonte}})` : ''}}` : '';
           
           let secoesHtml = '';
           (rel.secoes || []).forEach(s => {{
@@ -654,6 +663,7 @@ def renderizar_painel_html(relatorios: list[dict], historico: list[dict], cfg_jo
                   <div class="edicao-meta">${{escapeHtml(arqNome)}} · gerado em ${{rel.gerado_em || '—'}}</div>
                 </div>
                 ${{qResumo ? `<div class="qualidade-badge">${{escapeHtml(qResumo)}}</div>` : ''}}
+                ${{ccResumo ? `<div class="qualidade-badge">${{escapeHtml(ccResumo)}}</div>` : ''}}
               </div>
               <div class="secoes-list">${{secoesHtml}}</div>
             </div>

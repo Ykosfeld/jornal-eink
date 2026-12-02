@@ -17,6 +17,7 @@ import argparse
 import sys
 import time
 
+from src.cinema_clima import carregar_manifesto, validar_config as validar_cinema_config
 from src.config import carregar_config, criar_sessao
 from src.feeds import validar_feeds
 from src.layout import ErroLayout, imprimir_layout, resolver_layout
@@ -38,6 +39,8 @@ def main():
     ap.add_argument("--semente", type=int, help="semente do sorteio (reprodutível)")
     ap.add_argument("--sem-historico", action="store_true",
                     help="não lê nem grava o histórico, e não esvazia a fila de escolhas (use em testes)")
+    ap.add_argument("--semana", type=int,
+                    help="número da semana do cinema_clima (1 a 52) para teste ou override")
     ap.add_argument("--escolha", action="append", default=[], metavar="'URL [| nota] [| @arquivo.html]'",
                     help="Escolha do Editor: link extra além do escolha_do_editor.txt (pode repetir)")
     ap.add_argument("--painel", action="store_true",
@@ -45,6 +48,8 @@ def main():
     ap.add_argument("--abrir", action="store_true",
                     help="abre o painel HTML gerado no navegador padrão (junto com --painel)")
     args = ap.parse_args()
+    if args.semana is not None and not (1 <= args.semana <= 52):
+        ap.error("--semana deve ser um inteiro entre 1 e 52")
 
     cfg = carregar_config(args.config)
 
@@ -58,7 +63,18 @@ def main():
     if args.validar_layout:
         try:
             imprimir_layout(resolver_layout(cfg))
-        except ErroLayout as e:
+            if "cinema_clima" in cfg and cfg["cinema_clima"] is not None:
+                c_cfg = validar_cinema_config(cfg["cinema_clima"])
+                if c_cfg["ativo"]:
+                    manifesto = carregar_manifesto(c_cfg["manifesto"])
+                    if manifesto:
+                        print(
+                            f"Cinema Clima: manifesto válido "
+                            f"({manifesto['ano']}, {len(manifesto['semanas'])} semana(s) cadastrada(s))."
+                        )
+                    else:
+                        print(f"Aviso Cinema Clima: manifesto '{c_cfg['manifesto']}' ausente ou inválido.")
+        except (ErroLayout, ValueError) as e:
             sys.exit(str(e))
         return
 
@@ -87,7 +103,7 @@ def main():
         validar_feeds(sessao, [ncfg, {"feeds": [dcfg["feed"]]} if dcfg.get("feed") else {}])
     else:
         gerar_edicao(sessao, cfg, semente=args.semente, usar_hist=not args.sem_historico,
-                     escolhas=args.escolha)
+                     escolhas=args.escolha, semana=args.semana)
 
 
 if __name__ == "__main__":

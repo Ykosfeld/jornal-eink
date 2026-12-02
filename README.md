@@ -14,6 +14,7 @@ Gera toda semana um **.epub** personalizado, no formato de jornal, para ler em e
 - **Curiosidades**: um artigo da Wikipédia em português para cada tema configurado (matemática, física, astronomia, música, aves, cinema etc.), normalmente sorteado; opcionalmente, Cinema pode priorizar artigos relacionados a filmes recentes do Letterboxd. Com imagem de destaque em tons de cinza e fórmulas convertidas para MathML.
 - **Deutsch üben**: artigos do *Top-Thema mit Vokabeln* da DW (nível B1), com manuscrito e glossário.
 - **Escolha do Editor**: seleção manual de artigos ou páginas da web, com suporte a uma **extensão de navegador** própria para salvar links com um clique e detectar automaticamente o idioma.
+- **Sessão da Semana (`cinema_clima`)**: leitura de ambientação histórica, cultural ou estética para acompanhar um desafio anual de 52 filmes (sem spoilers do enredo ou resenhas do filme), ativada automaticamente no calendário de 2027.
 - **Capa generativa**: mapa topográfico em tons de cinza, gerado a partir dos artigos e da data da edição (mesma edição, mesma capa).
 - **Sem repetição**: um histórico em JSON evita que o mesmo artigo ou notícia apareça em duas edições.
 
@@ -42,6 +43,7 @@ python main.py --painel --abrir                 # gera e abre o painel no navega
 python main.py --validar                        # testa as categorias da Wikipédia do config
 python main.py --validar-feeds                  # testa os feeds de notícias e da DW
 python main.py --semente 42 --sem-historico     # teste reprodutível, sem mexer no histórico
+python main.py --semana 1 --sem-historico       # testa uma semana específica da Sessão da Semana
 python main.py --validar-qualidade               # fumaça do backend Lift Wing
 ```
 
@@ -63,6 +65,7 @@ Tudo fica no `config.yaml`:
 | `dw` | Feed, quantidade de artigos e opções do manuscrito |
 | `almanaque` | Efemérides da semana, imagem e destaques da Wikipédia |
 | `personalizacao_cultural.letterboxd` | Prioriza artigos de Cinema pelos filmes assistidos, nota, data e créditos na Wikipédia |
+| `cinema_clima` | Leitura de ambientação semanal para desafio de 52 filmes (`dados/cinema_semanal.yaml`), com fallback anti-spoiler |
 | `secoes` | Fontes de cada seção e ordem no epub; coloque `almanaque` primeiro para exibi-lo logo após a capa |
 | `historico` | Arquivo do histórico e por quanto tempo lembrar |
 | `arquivo_morto` | Mantém edições recentes na raiz de `saida` e arquiva as demais |
@@ -143,6 +146,7 @@ src/
   epub_builder.py    # montagem do epub
   historico.py       # controle de itens já publicados
   escolha.py         # escolhas do editor
+  cinema_clima.py    # leitura de ambientação semanal (desafio de 52 filmes)
   letterboxd.py      # personalização cultural de Cinema
   painel.py          # painel HTML estático (relatórios e histórico)
   relatorio.py       # relatório JSON e resumo

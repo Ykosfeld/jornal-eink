@@ -31,8 +31,8 @@ def html_estrutura(secoes):
     return "".join(partes)
 
 
-def dados_relatorio(secoes, data, numero_edicao=None, arquivo=None, qualidade=None, arquivados=None):
-    return {
+def dados_relatorio(secoes, data, numero_edicao=None, arquivo=None, qualidade=None, arquivados=None, cinema_clima=None):
+    res = {
         "data": data.isoformat(),
         "gerado_em": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "numero_edicao": numero_edicao,
@@ -46,6 +46,9 @@ def dados_relatorio(secoes, data, numero_edicao=None, arquivo=None, qualidade=No
         "qualidade": qualidade or {},
         "arquivados": list(arquivados or []),
     }
+    if cinema_clima:
+        res["cinema_clima"] = cinema_clima
+    return res
 
 
 def gravar_relatorio(rcfg, dados, nome_base):
@@ -61,7 +64,7 @@ def gravar_relatorio(rcfg, dados, nome_base):
     return caminho
 
 
-def resumo_texto(secoes, qualidade=None):
+def resumo_texto(secoes, qualidade=None, cinema_clima=None):
     """Linhas para o stdout: itens por seção, com aviso destacado nas vazias."""
     linhas = ["Seções:"]
     for s in secoes:
@@ -71,6 +74,12 @@ def resumo_texto(secoes, qualidade=None):
         else:
             motivos = "; ".join(f"{f['fonte']}: {f['motivo']}" for f in s["fontes"])
             linhas.append(f"  !! {s['nome']}: VAZIA — {motivos}")
+    if cinema_clima:
+        sem = cinema_clima.get("semana")
+        filme = cinema_clima.get("filme")
+        niv = cinema_clima.get("nivel")
+        fnt = cinema_clima.get("fonte")
+        linhas.append(f"Cinema Clima: Semana {sem} · {filme} · Nível: {niv} ({fnt})")
     if qualidade:
         linhas.append(
             f"Qualidade: {qualidade['backend']} · classe mínima {qualidade['classe_minima']} · "

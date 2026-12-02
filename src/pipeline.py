@@ -7,6 +7,7 @@ import requests
 
 from .almanaque import coletar_almanaque
 from .arquivo import arquivar, validar_config as validar_arquivo_config
+from .cinema_clima import coletar_cinema_clima, validar_config as validar_cinema_config
 from .config import resolver_caminho
 from .epub_builder import montar_epub
 from .escolha import coletar_escolhas, consumir_fila
@@ -20,7 +21,13 @@ from .historico import (
     salvar_historico,
 )
 from .itens import item_almanaque, item_curiosidade, item_editor, item_externo, item_fofocas
-from .layout import ErroLayout, fontes_usadas, montar_secoes, resolver_layout
+from .layout import (
+    ErroLayout,
+    fontes_usadas,
+    montar_secoes,
+    remover_fonte_layout,
+    resolver_layout,
+)
 from .lastfm import priorizar_artigos_musica, validar_config as validar_lastfm_config
 from .letterboxd import priorizar_artigo, validar_config as validar_letterboxd_config
 from .painel import gerar_painel
@@ -128,9 +135,11 @@ def coletar_secao_dw(sessao, cfg, usados_urls, agora):
     }, usados_urls, agora)
 
 
-def gerar_edicao(sessao, cfg, semente=None, usar_hist=True, escolhas=()):
+def gerar_edicao(sessao, cfg, semente=None, usar_hist=True, escolhas=(), semana=None, hoje=None):
     validar_arquivo_config(cfg.get("arquivo_morto"))
     validar_fofocas_config(cfg.get("fofocas"))
+    if "cinema_clima" in cfg and cfg["cinema_clima"] is not None:
+        validar_cinema_config(cfg["cinema_clima"])
     # Layout primeiro: qualquer erro de configuração falha antes de qualquer requisição de rede.
     try:
         layout = resolver_layout(cfg)
@@ -138,7 +147,7 @@ def gerar_edicao(sessao, cfg, semente=None, usar_hist=True, escolhas=()):
         sys.exit(str(e))
     usadas = fontes_usadas(layout)
 
-    hoje = dt.date.today()
+    hoje = hoje or dt.date.today()
     agora = dt.datetime.now(dt.timezone.utc)
 
     hcfg = {"arquivo": "historico.json", "esquecer_apos_semanas": 0, **cfg.get("historico", {})}
@@ -169,6 +178,50 @@ def gerar_edicao(sessao, cfg, semente=None, usar_hist=True, escolhas=()):
             motivos["editor"] = "fila vazia ou links com falha"
     elif escolhas:
         print("Aviso: --escolha ignorado, pois 'editor' não está em nenhuma seção do layout.")
+
+    cinema_item = None
+    info_cinema = None
+    novos_cinema = []
+    if "cinema_clima" in usadas:
+        ccfg = cfg.get("cinema_clima") or {}
+        if ccfg.get("ativo", False):
+            print("\n[Sessão da Semana] coletando...")
+            cinema_item, motivo_cinema, info_cinema = coletar_cinema_clima(
+                sessao, cfg, hoje, usados, usados_ids, usados_urls,
+                filtro_qualidade=filtro_qualidade, semana=semana,
+            )
+            if cinema_item:
+                coletado["cinema_clima"] = [cinema_item]
+                if cinema_item.get("nivel_resolucao") in ("curado", "fallback"):
+                    titulo_art = cinema_item.get("titulo_artigo") or cinema_item["titulo"]
+                    usados.add(titulo_art)
+                    if cinema_item.get("url"):
+                        usados_urls.add(cinema_item["url"])
+                    if cinema_item.get("pageid"):
+                        usados_ids.add(chave_id_wiki(cinema_item["pageid"], cinema_item.get("lang", "pt")))
+                    novos_cinema.append({
+                        "tipo": "cinema_clima",
+                        "titulo": titulo_art,
+                        "fonte": cinema_item.get("fonte_origem", "Sessão da Semana"),
+                        "url": cinema_item["url"],
+                        "data": hoje.isoformat(),
+                        "semana": cinema_item["semana"],
+                        "filme": cinema_item["filme_titulo"],
+                        **({"pageid": cinema_item["pageid"]} if "pageid" in cinema_item else {}),
+                        **({"lang": cinema_item["lang"]} if "lang" in cinema_item and cinema_item["lang"] != "pt" else {}),
+                    })
+            else:
+                if info_cinema:
+                    print(f"Aviso Sessão da Semana: {motivo_cinema}")
+                elif motivo_cinema:
+                    print(f"[Sessão da Semana] inativa para {hoje.isoformat()}: {motivo_cinema}")
+                layout = remover_fonte_layout(layout, "cinema_clima")
+        else:
+            if semana is not None:
+                print("Aviso: --semana ignorado, pois 'cinema_clima' está desativada.")
+            layout = remover_fonte_layout(layout, "cinema_clima")
+    elif semana is not None:
+        print("Aviso: --semana ignorado, pois 'cinema_clima' não está ativa no layout.")
 
     rng = random.Random(semente)
     temas_usados = {t: c for t, c in (cfg.get("temas") or {}).items() if t in usadas}
@@ -258,6 +311,7 @@ def gerar_edicao(sessao, cfg, semente=None, usar_hist=True, escolhas=()):
             } for caso in fofocas.casos]
         else:
             motivos.setdefault("fofocas", "sem casos elegíveis ou falha de rede")
+    novos += novos_cinema
     novos += [{"tipo": "escolha", "url": it["url"], "titulo": it["titulo"], "fonte": it["fonte"],
                "data": hoje.isoformat(), **({"pageid": it["pageid"]} if "pageid" in it else {})}
               for it in escolha_itens]
@@ -293,6 +347,7 @@ def gerar_edicao(sessao, cfg, semente=None, usar_hist=True, escolhas=()):
         dados_relatorio(
             secoes, hoje, numero, destino.name,
             qualidade=filtro_qualidade.relatorio(), arquivados=arquivados,
+            cinema_clima=info_cinema,
         ),
         destino.stem,
     )
@@ -300,10 +355,11 @@ def gerar_edicao(sessao, cfg, semente=None, usar_hist=True, escolhas=()):
     print(f"\nEpub gerado: {destino}  ({len(escolha_itens)} escolha(s) do editor, {len(noticias)} notícias, "
           f"{len(artigos)} curiosidades, {len(dw)} da DW, "
           f"{1 if almanaque else 0} Almanaque, "
-          f"{len(fofocas.casos) if fofocas else 0} Fofocas)")
+          f"{len(fofocas.casos) if fofocas else 0} Fofocas, "
+          f"{1 if cinema_item else 0} Sessão da Semana)")
     print(f"Capa: semente {info_capa['semente']}, {info_capa['niveis']} níveis, "
           f"{info_capa['faixas_cinza']} faixas de cinza")
-    print(resumo_texto(secoes, filtro_qualidade.relatorio()))
+    print(resumo_texto(secoes, filtro_qualidade.relatorio(), cinema_clima=info_cinema))
     if filtro_qualidade.sem_filtro:
         print("ATENÇÃO — itens aceitos sem filtro de qualidade: "
               + ", ".join(filtro_qualidade.sem_filtro))

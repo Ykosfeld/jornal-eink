@@ -230,3 +230,112 @@ def item_fofocas(secao):
         "credito": credito,
         "nota": "",
     }
+
+
+def item_cinema_clima(resultado, cfg_cinema=None):
+    """Transforma o resultado da feature cinema_clima em item uniforme para o capítulo."""
+    semana = resultado["semana"]
+    tema = resultado["tema"]
+    filme = resultado.get("filme") or {}
+    filme_titulo = filme.get("titulo") or "Filme da Semana"
+    filme_str = f"{filme_titulo}" + (f" ({filme['ano']})" if filme.get("ano") else "")
+
+    nivel = resultado.get("nivel", "vazio")
+    art = resultado.get("artigo")
+
+    cfg_cinema = cfg_cinema or {}
+    exibir_angulo = cfg_cinema.get("exibir_angulo", False)
+    angulo = resultado.get("angulo")
+
+    cabecalho = [
+        '<div class="cinema-clima-header" lang="pt">',
+        f'<p class="cinema-clima-tag">SESSÃO DA SEMANA • SEMANA {semana}</p>',
+        f'<p class="cinema-clima-tema"><strong>Tema:</strong> {html.escape(tema)}</p>',
+        f'<p class="cinema-clima-filme"><strong>Filme:</strong> {html.escape(filme_str)}</p>',
+    ]
+    if exibir_angulo and angulo:
+        cabecalho.append(f'<p class="cinema-clima-angulo"><em>Ângulo: {html.escape(str(angulo))}</em></p>')
+
+    if nivel == "vazio" or not art:
+        cabecalho.append('<hr class="cinema-clima-divisor"/>')
+        cabecalho.append('<p class="cinema-clima-aviso"><em>Nenhum texto de ambientação disponível para esta sessão.</em></p>')
+        cabecalho.append('</div>')
+        html_final = "".join(cabecalho)
+        return {
+            "fonte_id": "cinema_clima",
+            "fonte": f"Semana {semana} · {filme_str}",
+            "fonte_origem": "Sessão da Semana",
+            "rotulo": f"Sessão da Semana · Semana {semana}",
+            "titulo": f"Sessão da Semana: {tema}",
+            "titulo_artigo": "",
+            "titulo_toc": f"Sessão {semana}: {filme_str}",
+            "url": "",
+            "html": html_final,
+            "lang": "pt",
+            "imagem": None,
+            "credito": "Desafio de Cinema — 52 Filmes",
+            "nota": "",
+            "data": "",
+            "chars": len(html_final),
+            "cabecalho_proprio": True,
+            "nivel_resolucao": "vazio",
+            "semana": semana,
+            "filme_titulo": filme_titulo,
+        }
+
+    cabecalho.append('</div>')
+    cabecalho.append('<hr class="cinema-clima-divisor"/>')
+
+    titulo_art = art["titulo"]
+    url_art = art.get("url", "")
+    corpo_art = art.get("html", "")
+    u = html.escape(url_art, quote=True)
+
+    eh_wikisource = bool(art.get("eh_wikisource"))
+    eh_wikimedia = bool(art.get("pageid") or eh_wikisource)
+    origem_fonte = art.get("fonte") or ("Wikisource" if eh_wikisource else ("Wikipédia" if art.get("pageid") else "Web"))
+    img_credito = ""
+    if art.get("imagem") and art["imagem"].get("arquivo"):
+        wiki_prefix = (
+            "https://commons.wikimedia.org/wiki/File:"
+            if (art.get("lang") == "en" or "en.wikipedia.org" in url_art)
+            else "https://pt.wikipedia.org/wiki/Ficheiro:"
+        )
+        link = wiki_prefix + art["imagem"]["arquivo"].replace(" ", "_")
+        img_credito = f' Imagem: <a href="{html.escape(link, quote=True)}">página do arquivo</a> (Wikimedia).'
+
+    if eh_wikimedia:
+        credito = f'Fonte: {html.escape(origem_fonte)} — <a href="{u}">{u}</a> (CC BY-SA 4.0).{img_credito}'
+    else:
+        credito = f'Fonte: {html.escape(origem_fonte)} — <a href="{u}">{u}</a>'
+
+    lang_art = art.get("lang", "pt")
+    corpo_bloco = f'<h1>{html.escape(titulo_art)}</h1>\n' + corpo_art
+    if lang_art and lang_art != "pt":
+        corpo_bloco = f'<div lang="{html.escape(lang_art, quote=True)}">{corpo_bloco}</div>'
+    html_final = "".join(cabecalho) + corpo_bloco
+
+    item = {
+        "fonte_id": "cinema_clima",
+        "fonte": f"Semana {semana} · {filme_str} ({origem_fonte})",
+        "fonte_origem": origem_fonte,
+        "rotulo": f"Sessão da Semana · Semana {semana}",
+        "titulo": titulo_art,
+        "titulo_artigo": titulo_art,
+        "titulo_toc": f"Sessão {semana}: {filme_str}",
+        "url": url_art,
+        "html": html_final,
+        "lang": lang_art,
+        "imagem": art.get("imagem"),
+        "credito": credito,
+        "nota": "",
+        "data": "",
+        "chars": len(corpo_art),
+        "cabecalho_proprio": True,
+        "nivel_resolucao": nivel,
+        "semana": semana,
+        "filme_titulo": filme_titulo,
+    }
+    if art.get("pageid") and not eh_wikisource:
+        item["pageid"] = art["pageid"]
+    return item

@@ -1,0 +1,1255 @@
+ano: 2027
+semanas:
+  - semana: 1
+    tema: "Cronenbergian"
+    filme:
+      titulo: "Videodrome"
+      ano: 1983
+      diretor: "David Cronenberg"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Marshall McLuhan"
+        idioma: "pt"
+        angulo: "Teoria da mídia e a televisão como extensão do sistema nervoso"
+      - tipo: "wikipedia"
+        alvo: "Body horror"
+        idioma: "en"
+        angulo: "Estética e origens do horror corporal"
+    palavras_chave_fallback:
+      - "Marshall McLuhan"
+      - "O meio é a mensagem"
+      - "Horror corporal"
+    termos_bloqueados:
+      - "Videodrome"
+      - "Max Renn"
+      - "Civic TV"
+
+  - semana: 2
+    tema: "Lonely People in Neon Cities"
+    filme:
+      titulo: "Thief"
+      ano: 1981
+      diretor: "Michael Mann"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Tangerine Dream"
+        idioma: "pt"
+        angulo: "A escola eletrônica de Berlim e a atmosfera sintética noturna"
+      - tipo: "wikipedia"
+        alvo: "Neo-noir"
+        idioma: "en"
+        angulo: "A reinvenção urbana e cromática do cinema noir"
+    palavras_chave_fallback:
+      - "Neo-noir"
+      - "Escola de Berlim (música eletrônica)"
+      - "Lâmpada de néon"
+    termos_bloqueados:
+      - "Thief"
+      - "Profissão: Ladrão"
+      - "Michael Mann"
+
+  - semana: 3
+    tema: "Bong Joon-Ho Recommendation"
+    filme:
+      titulo: "Being John Malkovich"
+      ano: 1999
+      diretor: "Spike Jonze"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Teatro de fantoches"
+        idioma: "pt"
+        angulo: "A arte milenar da manipulação e do duplo inanimado"
+      - tipo: "wikipedia"
+        alvo: "Philosophy of mind"
+        idioma: "en"
+        angulo: "O problema mente-corpo e os limites da consciência"
+    palavras_chave_fallback:
+      - "Teatro de fantoches"
+      - "Filosofia da mente"
+      - "Identidade pessoal"
+    termos_bloqueados:
+      - "Being John Malkovich"
+      - "Quero Ser John Malkovich"
+      - "Craig Schwartz"
+
+  - semana: 4
+    tema: "Monochrome"
+    filme:
+      titulo: "Frances Ha"
+      ano: 2012
+      diretor: "Noah Baumbach"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Nouvelle Vague"
+        idioma: "pt"
+        angulo: "Juventude errante, câmera leve e a herança francesa em preto e branco"
+      - tipo: "wikipedia"
+        alvo: "Mumblecore"
+        idioma: "en"
+        angulo: "O cinema independente americano focado em diálogos e deriva jovem"
+    palavras_chave_fallback:
+      - "Nouvelle Vague"
+      - "Fotografia em preto e branco"
+      - "Dança contemporânea"
+    termos_bloqueados:
+      - "Frances Ha"
+      - "Greta Gerwig"
+
+  - semana: 5
+    tema: "Adult Animation"
+    filme:
+      titulo: "Mad God"
+      ano: 2021
+      diretor: "Phil Tippett"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Stop motion"
+        idioma: "pt"
+        angulo: "A paciência artesanal e a materialidade da animação quadro a quadro"
+      - tipo: "wikipedia"
+        alvo: "Hieronymus Bosch"
+        idioma: "pt"
+        angulo: "Paisagens infernais, criaturas grotescas e alegorias apocalípticas"
+    palavras_chave_fallback:
+      - "Stop motion"
+      - "Hieronymus Bosch"
+      - "Go motion"
+    termos_bloqueados:
+      - "Mad God"
+      - "Phil Tippett"
+
+  - semana: 6
+    tema: "Black Life"
+    filme:
+      titulo: "The Creator"
+      ano: 2023
+      diretor: "Gareth Edwards"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Afrofuturismo"
+        idioma: "pt"
+        angulo: "Ficção científica, tecnologia e imaginação política fora do eixo tradicional"
+      - tipo: "wikipedia"
+        alvo: "Philosophy of artificial intelligence"
+        idioma: "en"
+        angulo: "Consciência sintética, empatia e estatuto moral das máquinas"
+    palavras_chave_fallback:
+      - "Afrofuturismo"
+      - "Ética na inteligência artificial"
+      - "Cyberpunk"
+    termos_bloqueados:
+      - "The Creator"
+      - "Resistência"
+      - "Gareth Edwards"
+
+  - semana: 7
+    tema: "Nathan Fielder-core"
+    filme:
+      titulo: "The History of Concrete"
+      ano: 2026
+      diretor: "John Wilson"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Concreto romano"
+        idioma: "pt"
+        angulo: "A engenharia milenar por trás do material que moldou o mundo urbano"
+      - tipo: "wikipedia"
+        alvo: "Essay film"
+        idioma: "en"
+        angulo: "O documentário em primeira pessoa e a digressão como forma narrativa"
+    palavras_chave_fallback:
+      - "Concreto romano"
+      - "Concreto"
+      - "Filme-ensaio"
+    termos_bloqueados:
+      - "The History of Concrete"
+      - "John Wilson"
+
+  - semana: 8
+    tema: "Doomed Romance"
+    filme:
+      titulo: "Carol"
+      ano: 2015
+      diretor: "Todd Haynes"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Patricia Highsmith"
+        idioma: "pt"
+        angulo: "A escritora por trás das tensões silenciosas e desejos proibidos dos anos 1950"
+      - tipo: "wikipedia"
+        alvo: "Saul Leiter"
+        idioma: "en"
+        angulo: "A fotografia colorida de Nova York sob vidro, chuva e inverno"
+    palavras_chave_fallback:
+      - "Patricia Highsmith"
+      - "Saul Leiter"
+      - "Fotografia de rua"
+    termos_bloqueados:
+      - "Carol"
+      - "The Price of Salt"
+      - "Therese Belivet"
+
+  - semana: 9
+    tema: "Oscar Snubs"
+    filme:
+      titulo: "Metropolis"
+      ano: 1927
+      diretor: "Fritz Lang"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Expressionismo alemão"
+        idioma: "pt"
+        angulo: "Sombras geométricas, urbanismo vertiginoso e a República de Weimar"
+      - tipo: "wikipedia"
+        alvo: "Weimarer Republik"
+        idioma: "de"
+        angulo: "Contexto cultural e industrial da Alemanha entre guerras"
+    palavras_chave_fallback:
+      - "Expressionismo alemão"
+      - "Art déco"
+      - "República de Weimar"
+    termos_bloqueados:
+      - "Metropolis"
+      - "Fritz Lang"
+      - "Maschinenmensch"
+
+  - semana: 10
+    tema: "Medieval"
+    filme:
+      titulo: "Seven Samurai"
+      titulo_original: "Shichinin no Samurai"
+      ano: 1954
+      diretor: "Akira Kurosawa"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Período Sengoku"
+        idioma: "pt"
+        angulo: "A era dos estados em guerra e a realidade dos vilarejos japoneses"
+      - tipo: "wikipedia"
+        alvo: "Rōnin"
+        idioma: "pt"
+        angulo: "Os samurais sem mestre e o código de honra em tempos de crise"
+    palavras_chave_fallback:
+      - "Período Sengoku"
+      - "Rōnin"
+      - "Bushido"
+    termos_bloqueados:
+      - "Seven Samurai"
+      - "Os Sete Samurais"
+      - "Shichinin no Samurai"
+
+  - semana: 11
+    tema: "Audiovisual-gasms"
+    filme:
+      titulo: "Mishima: A Life in Four Chapters"
+      ano: 1985
+      diretor: "Paul Schrader"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Philip Glass"
+        idioma: "pt"
+        angulo: "Minimalismo, repetição hipnótica e arquitetura sonora"
+      - tipo: "wikipedia"
+        alvo: "Eiko Ishioka"
+        idioma: "en"
+        angulo: "Direção de arte teatral, cor e cenografia expressionista"
+    palavras_chave_fallback:
+      - "Philip Glass"
+      - "Música minimalista"
+      - "Yukio Mishima"
+    termos_bloqueados:
+      - "Mishima: A Life in Four Chapters"
+      - "Paul Schrader"
+
+  - semana: 12
+    tema: "Femcel"
+    filme:
+      titulo: "Suspiria"
+      ano: 1977
+      diretor: "Dario Argento"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Giallo"
+        idioma: "pt"
+        angulo: "O suspense italiano barroco entre o crime, o gótico e a cor saturada"
+      - tipo: "wikipedia"
+        alvo: "Goblin (band)"
+        idioma: "en"
+        angulo: "Rock progressivo italiano e trilhas sonoras de terror nos anos 1970"
+    palavras_chave_fallback:
+      - "Giallo"
+      - "Technicolor"
+      - "Rock progressivo italiano"
+    termos_bloqueados:
+      - "Suspiria"
+      - "Dario Argento"
+      - "Suzy Bannion"
+
+  - semana: 13
+    tema: "New Extremist Cinema: The Post-Punk Revolution"
+    filme:
+      titulo: "The American Friend"
+      titulo_original: "Der amerikanische Freund"
+      ano: 1977
+      diretor: "Wim Wenders"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Novo Cinema Alemão"
+        idioma: "pt"
+        angulo: "A geração que reinventou o cinema europeu nas décadas de 1960 e 1970"
+      - tipo: "wikipedia"
+        alvo: "Kunstfälschung"
+        idioma: "de"
+        angulo: "O submundo da falsificação de arte e da autoria"
+    palavras_chave_fallback:
+      - "Novo Cinema Alemão"
+      - "Falsificação de arte"
+      - "Hamburgo"
+    termos_bloqueados:
+      - "The American Friend"
+      - "Der amerikanische Freund"
+      - "O Amigo Americano"
+
+  - semana: 14
+    tema: "Lynne Ramsay Recommendation"
+    filme:
+      titulo: "All About Eve"
+      ano: 1950
+      diretor: "Joseph L. Mankiewicz"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Broadway"
+        idioma: "pt"
+        angulo: "Os bastidores, a rivalidade e a mitologia do teatro nova-iorquino"
+      - tipo: "wikipedia"
+        alvo: "Sarah Siddons"
+        idioma: "en"
+        angulo: "A grande trágica do teatro inglês cujo nome batizou um prêmio lendário"
+    palavras_chave_fallback:
+      - "Broadway"
+      - "Teatro dos Estados Unidos"
+      - "Crítica teatral"
+    termos_bloqueados:
+      - "All About Eve"
+      - "A Malvada"
+      - "Margo Channing"
+      - "Eve Harrington"
+
+  - semana: 15
+    tema: "Feels Like a Twilight Zone Episode"
+    filme:
+      titulo: "Planet of the Apes"
+      ano: 1968
+      diretor: "Franklin J. Schaffner"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Rod Serling"
+        idioma: "pt"
+        angulo: "Ficção científica como fábula moral e crítica social na era da Guerra Fria"
+      - tipo: "wikipedia"
+        alvo: "Pierre Boulle"
+        idioma: "pt"
+        angulo: "O escritor francês e a tradição da sátira filosófica"
+    palavras_chave_fallback:
+      - "Rod Serling"
+      - "The Twilight Zone"
+      - "Ficção científica social"
+    termos_bloqueados:
+      - "Planet of the Apes"
+      - "O Planeta dos Macacos"
+      - "Estátua da Liberdade"
+
+  - semana: 16
+    tema: "Mobster & Mafia"
+    filme:
+      titulo: "GoodFellas"
+      ano: 1990
+      diretor: "Martin Scorsese"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Cinco Famílias"
+        idioma: "pt"
+        angulo: "A estrutura e a cultura do crime organizado em Nova York no século XX"
+      - tipo: "wikipedia"
+        alvo: "Copacabana (nightclub)"
+        idioma: "en"
+        angulo: "O clube noturno mais famoso de Nova York e sua aura de glamour e poder"
+    palavras_chave_fallback:
+      - "Cinco Famílias"
+      - "Máfia americana"
+      - "Programa de proteção a testemunhas"
+    termos_bloqueados:
+      - "GoodFellas"
+      - "Os Bons Companheiros"
+      - "Henry Hill"
+      - "Lufthansa heist"
+
+  - semana: 17
+    tema: "Kink Cinema"
+    filme:
+      titulo: "Fifty Shades of Grey"
+      ano: 2015
+      diretor: "Sam Taylor-Johnson"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Fanfic"
+        idioma: "pt"
+        angulo: "Como comunidades de escrita online remodelaram o mercado editorial contemporâneo"
+      - tipo: "wikipedia"
+        alvo: "Romance novel"
+        idioma: "en"
+        angulo: "A história, os códigos e o apelo de massa do romance sentimental e erótico"
+    palavras_chave_fallback:
+      - "Fanfic"
+      - "Literatura erótica"
+      - "BDSM"
+    termos_bloqueados:
+      - "Fifty Shades of Grey"
+      - "Cinquenta Tons de Cinza"
+      - "Christian Grey"
+
+  - semana: 18
+    tema: "The Myth of Privacy"
+    filme:
+      titulo: "The Conversation"
+      ano: 1974
+      diretor: "Francis Ford Coppola"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Caso Watergate"
+        idioma: "pt"
+        angulo: "A paranoia institucional e a era das escutas clandestinas nos anos 1970"
+      - tipo: "wikipedia"
+        alvo: "Parabolic microphone"
+        idioma: "en"
+        angulo: "A física e a técnica da vigilância acústica à distância"
+    palavras_chave_fallback:
+      - "Caso Watergate"
+      - "Escuta telefônica"
+      - "Walter Murch"
+    termos_bloqueados:
+      - "The Conversation"
+      - "A Conversação"
+      - "Harry Caul"
+
+  - semana: 19
+    tema: "Serial Killer"
+    filme:
+      titulo: "The House That Jack Built"
+      ano: 2018
+      diretor: "Lars von Trier"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Inferno (Divina Comédia)"
+        idioma: "pt"
+        angulo: "A arquitetura moral dos círculos do Inferno e a descida guiada por Virgílio"
+      - tipo: "wikipedia"
+        alvo: "Glenn Gould"
+        idioma: "pt"
+        angulo: "Perfeccionismo obsessivo, solidão artística e as Variações Goldberg"
+    palavras_chave_fallback:
+      - "Inferno (Divina Comédia)"
+      - "Sublime (filosofia)"
+      - "Variações Goldberg"
+    termos_bloqueados:
+      - "The House That Jack Built"
+      - "A Casa que Jack Construiu"
+
+  - semana: 20
+    tema: "Sean Baker Recommendation"
+    filme:
+      titulo: "Naked"
+      ano: 1993
+      diretor: "Mike Leigh"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Realismo de pia de cozinha"
+        idioma: "pt"
+        angulo: "A tradição britânica do drama social cru e sem maquiagem"
+      - tipo: "wikipedia"
+        alvo: "Thatcherism"
+        idioma: "en"
+        angulo: "A ressaca social e econômica da Inglaterra no início dos anos 1990"
+    palavras_chave_fallback:
+      - "Realismo social"
+      - "Thatcherismo"
+      - "Cinismo (filosofia)"
+    termos_bloqueados:
+      - "Naked"
+      - "Mike Leigh"
+      - "Johnny"
+
+  - semana: 21
+    tema: "Surrealist Cinema"
+    filme:
+      titulo: "Eraserhead"
+      ano: 1977
+      diretor: "David Lynch"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Cinema surrealista"
+        idioma: "pt"
+        angulo: "A lógica dos sonhos, o estranhamento e o legado de Buñuel"
+      - tipo: "wikipedia"
+        alvo: "Midnight movie"
+        idioma: "en"
+        angulo: "A cultura das sessões da meia-noite que criou os filmes cult dos anos 1970"
+    palavras_chave_fallback:
+      - "Cinema surrealista"
+      - "Surrealismo"
+      - "Filme cult"
+    termos_bloqueados:
+      - "Eraserhead"
+      - "David Lynch"
+      - "Henry Spencer"
+
+  - semana: 22
+    tema: "The Worst Day Of My Life"
+    filme:
+      titulo: "Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb"
+      ano: 1964
+      diretor: "Stanley Kubrick"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Destruição mútua assegurada"
+        idioma: "pt"
+        angulo: "A lógica paradoxal da dissuasão nuclear na Guerra Fria"
+      - tipo: "wikipedia"
+        alvo: "Herman Kahn"
+        idioma: "en"
+        angulo: "O estrategista que pensava friamente o impensável na era atômica"
+    palavras_chave_fallback:
+      - "Destruição mútua assegurada"
+      - "Crise dos mísseis de Cuba"
+      - "Teoria dos jogos"
+    termos_bloqueados:
+      - "Dr. Strangelove"
+      - "Doutor Fantástico"
+      - "Stanley Kubrick"
+
+  - semana: 23
+    tema: "House of Psychotic Women"
+    filme:
+      titulo: "Possession"
+      ano: 1981
+      diretor: "Andrzej Żuławski"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Berlim Ocidental"
+        idioma: "pt"
+        angulo: "A ilha cercada pelo Muro e sua atmosfera de isolamento e tensão nos anos 1980"
+      - tipo: "wikipedia"
+        alvo: "Berliner Mauer"
+        idioma: "de"
+        angulo: "A geografia psicológica da cidade dividida"
+    palavras_chave_fallback:
+      - "Berlim Ocidental"
+      - "Muro de Berlim"
+      - "Teatro da Crueldade"
+    termos_bloqueados:
+      - "Possession"
+      - "Possessão"
+      - "Andrzej Żuławski"
+      - "Isabelle Adjani"
+
+  - semana: 24
+    tema: "NOW! That's What I Call Cunty!"
+    filme:
+      titulo: "The Young Girls of Rochefort"
+      titulo_original: "Les Demoiselles de Rochefort"
+      ano: 1967
+      diretor: "Jacques Demy"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Michel Legrand"
+        idioma: "pt"
+        angulo: "Jazz, orquestração vibrante e o encantamento melódico francês"
+      - tipo: "wikipedia"
+        alvo: "Rochefort, Charente-Maritime"
+        idioma: "en"
+        angulo: "A cidade portuária geométrica transformada em palco a céu aberto"
+    palavras_chave_fallback:
+      - "Michel Legrand"
+      - "Filme musical"
+      - "Gene Kelly"
+    termos_bloqueados:
+      - "Les Demoiselles de Rochefort"
+      - "The Young Girls of Rochefort"
+      - "Duas Garotas Românticas"
+
+  - semana: 25
+    tema: "Beginners Guide to Disturbing Cinema"
+    filme:
+      titulo: "Dancer in the Dark"
+      ano: 2000
+      diretor: "Lars von Trier"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Dogma 95"
+        idioma: "pt"
+        angulo: "O manifesto dinamarquês de austeridade radical e câmera na mão"
+      - tipo: "wikipedia"
+        alvo: "Melodrama"
+        idioma: "pt"
+        angulo: "O excesso emocional como ferramenta dramática do teatro ao cinema"
+    palavras_chave_fallback:
+      - "Dogma 95"
+      - "Melodrama"
+      - "Björk"
+    termos_bloqueados:
+      - "Dancer in the Dark"
+      - "Dançando no Escuro"
+      - "Selma Ježková"
+
+  - semana: 26
+    tema: "Dark Academia"
+    filme:
+      titulo: "The Children's Hour"
+      ano: 1961
+      diretor: "William Wyler"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Lillian Hellman"
+        idioma: "pt"
+        angulo: "A dramaturga que enfrentou o macartismo e dissecou o poder da calúnia"
+      - tipo: "wikipedia"
+        alvo: "Código Hays"
+        idioma: "pt"
+        angulo: "A censura moral em Hollywood e a arte de dizer o proibido nas entrelinhas"
+    palavras_chave_fallback:
+      - "Código Hays"
+      - "Lillian Hellman"
+      - "Internato"
+    termos_bloqueados:
+      - "The Children's Hour"
+      - "Infâmia"
+      - "William Wyler"
+
+  - semana: 27
+    tema: "Unreliable Narrator"
+    filme:
+      titulo: "Chungking Express"
+      titulo_original: "Chongqing Senlin"
+      ano: 1994
+      diretor: "Wong Kar-wai"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Chungking Mansions"
+        idioma: "en"
+        angulo: "O labirinto arquitetônico e multicultural real no coração de Hong Kong"
+      - tipo: "wikipedia"
+        alvo: "Transferência da soberania de Hong Kong"
+        idioma: "pt"
+        angulo: "A melancolia e a sensação de prazo de validade na Hong Kong dos anos 1990"
+    palavras_chave_fallback:
+      - "Hong Kong"
+      - "Christopher Doyle"
+      - "Narrador não confiável"
+    termos_bloqueados:
+      - "Chungking Express"
+      - "Amores Expressos"
+      - "Wong Kar-wai"
+
+  - semana: 28
+    tema: "Oddball Documentary"
+    filme:
+      titulo: "Faces Places"
+      titulo_original: "Visages Villages"
+      ano: 2017
+      diretor: "Agnès Varda & JR"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "JR (artista)"
+        idioma: "pt"
+        angulo: "Retratos gigantes colados em muros e a fotografia como arte pública"
+      - tipo: "wikipedia"
+        alvo: "Wheatpaste"
+        idioma: "en"
+        angulo: "A técnica artesanal do lambe-lambe e a intervenção urbana efêmera"
+    palavras_chave_fallback:
+      - "Arte urbana"
+      - "Fotografia documental"
+      - "Lambe-lambe"
+    termos_bloqueados:
+      - "Faces Places"
+      - "Visages Villages"
+      - "Visages, Villages"
+
+  - semana: 29
+    tema: "Indigenous Cinema"
+    filme:
+      titulo: "The Adventures of Priscilla, Queen of the Desert"
+      ano: 1994
+      diretor: "Stephan Elliott"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Outback"
+        idioma: "pt"
+        angulo: "A imensidão árida e mítica do interior australiano"
+      - tipo: "wikipedia"
+        alvo: "Camp (style)"
+        idioma: "en"
+        angulo: "O exagero, o artifício e a sensibilidade estética definida por Susan Sontag"
+    palavras_chave_fallback:
+      - "Outback"
+      - "Uluru"
+      - "Música disco"
+    termos_bloqueados:
+      - "Priscilla"
+      - "Queen of the Desert"
+      - "Stephan Elliott"
+
+  - semana: 30
+    tema: "Sarah Squirm Recommendation"
+    filme:
+      titulo: "Labyrinth"
+      ano: 1986
+      diretor: "Jim Henson"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "M. C. Escher"
+        idioma: "pt"
+        angulo: "Escadas impossíveis, gravuras paradoxais e geometria de sonho"
+      - tipo: "wikipedia"
+        alvo: "Brian Froud"
+        idioma: "en"
+        angulo: "O ilustrador que reinventou o folclore de fadas e goblins no século XX"
+    palavras_chave_fallback:
+      - "M. C. Escher"
+      - "Labirinto"
+      - "Animatrônica"
+    termos_bloqueados:
+      - "Labyrinth"
+      - "Labirinto - A Magia do Tempo"
+      - "Jim Henson"
+      - "Jareth"
+
+  - semana: 31
+    tema: "Neo-Western"
+    filme:
+      titulo: "Rango"
+      ano: 2011
+      diretor: "Gore Verbinski"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Deserto de Mojave"
+        idioma: "pt"
+        angulo: "A ecologia extrema e a paisagem árida do sudoeste americano"
+      - tipo: "wikipedia"
+        alvo: "Spaghetti western"
+        idioma: "pt"
+        angulo: "Poeira, suor, ironia e a mitologia revisionista do faroeste"
+    palavras_chave_fallback:
+      - "Spaghetti western"
+      - "Deserto de Mojave"
+      - "Guerra da Água na Califórnia"
+    termos_bloqueados:
+      - "Rango"
+      - "Gore Verbinski"
+
+  - semana: 32
+    tema: "Alien Invasion"
+    filme:
+      titulo: "Mars Attacks!"
+      ano: 1996
+      diretor: "Tim Burton"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Pulp (literatura)"
+        idioma: "pt"
+        angulo: "Capas berrantes, discos voadores e a estética da ficção científica B"
+      - tipo: "wikipedia"
+        alvo: "Teremim"
+        idioma: "pt"
+        angulo: "O instrumento tocado sem contato físico que virou o som clássico dos alienígenas"
+    palavras_chave_fallback:
+      - "Teremim"
+      - "Filme B"
+      - "Guerra dos Mundos (rádio)"
+    termos_bloqueados:
+      - "Mars Attacks"
+      - "Marte Ataca"
+      - "Tim Burton"
+
+  - semana: 33
+    tema: "Transgressive Cinema"
+    filme:
+      titulo: "Pi"
+      ano: 1998
+      diretor: "Darren Aronofsky"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Gematria"
+        idioma: "pt"
+        angulo: "A busca mística por padrões numéricos ocultos em textos sagrados"
+      - tipo: "wikipedia"
+        alvo: "Proporção áurea"
+        idioma: "pt"
+        angulo: "Espirais, Fibonacci e a obsessão histórica por uma ordem matemática na natureza"
+    palavras_chave_fallback:
+      - "Gematria"
+      - "Proporção áurea"
+      - "Apofenia"
+    termos_bloqueados:
+      - "Darren Aronofsky"
+      - "Max Cohen"
+
+  - semana: 34
+    tema: "Obsession"
+    filme:
+      titulo: "Raging Bull"
+      ano: 1980
+      diretor: "Martin Scorsese"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Boxe"
+        idioma: "pt"
+        angulo: "A história, a disciplina brutal e a mitologia trágica do ringue"
+      - tipo: "wikipedia"
+        alvo: "Pietro Mascagni"
+        idioma: "pt"
+        angulo: "O verismo na ópera italiana e o Intermezzo de Cavalleria Rusticana"
+    palavras_chave_fallback:
+      - "Cavalleria rusticana"
+      - "Thelma Schoonmaker"
+      - "Bronx"
+    termos_bloqueados:
+      - "Raging Bull"
+      - "Touro Indomável"
+      - "Jake LaMotta"
+
+  - semana: 35
+    tema: "Agnès Varda"
+    filme:
+      titulo: "Le Bonheur"
+      ano: 1965
+      diretor: "Agnès Varda"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Impressionismo"
+        idioma: "pt"
+        angulo: "Piqueniques sob luz solar, cores pastoris e a pintura ao ar livre francesa"
+      - tipo: "wikipedia"
+        alvo: "Left Bank (cinema)"
+        idioma: "en"
+        angulo: "A ala literária e ensaística da renovação cinematográfica francesa"
+    palavras_chave_fallback:
+      - "Impressionismo"
+      - "Pierre-Auguste Renoir"
+      - "Agnès Varda"
+    termos_bloqueados:
+      - "Le Bonheur"
+      - "As Duas Faces da Felicidade"
+
+  - semana: 36
+    tema: "Slumber Party Cinema"
+    filme:
+      titulo: "Down with Love"
+      ano: 2003
+      diretor: "Peyton Reed"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Comédia screwball"
+        idioma: "pt"
+        angulo: "Diálogos afiados, guerra dos sexos e o ritmo frenético da comédia clássica"
+      - tipo: "wikipedia"
+        alvo: "Mid-century modern"
+        idioma: "en"
+        angulo: "O design, a cor e o otimismo geométrico da virada dos anos 1950 para 1960"
+    palavras_chave_fallback:
+      - "Comédia romântica"
+      - "Anos 1960"
+      - "Pastiche"
+    termos_bloqueados:
+      - "Down with Love"
+      - "Abaixo o Amor"
+      - "Peyton Reed"
+
+  - semana: 37
+    tema: "If You Like New Movie, Watch Old Movie"
+    filme:
+      titulo: "The Bitter Tears of Petra von Kant"
+      titulo_original: "Die bitteren Tränen der Petra von Kant"
+      ano: 1972
+      diretor: "Rainer Werner Fassbinder"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Douglas Sirk"
+        idioma: "pt"
+        angulo: "O mestre do melodrama estilizado que inspirou o cinema alemão dos anos 1970"
+      - tipo: "wikipedia"
+        alvo: "Kammerspiel"
+        idioma: "de"
+        angulo: "O drama íntimo de espaço único e tensão psicológica concentrada"
+    palavras_chave_fallback:
+      - "Douglas Sirk"
+      - "Rainer Werner Fassbinder"
+      - "Alta-costura"
+    termos_bloqueados:
+      - "Petra von Kant"
+      - "As Lágrimas Amargas"
+
+  - semana: 38
+    tema: "Sampled by Three Six Mafia (DJ Paul & Juicy J)"
+    filme:
+      titulo: "Vanilla Sky"
+      ano: 2001
+      diretor: "Cameron Crowe"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Three 6 Mafia"
+        idioma: "en"
+        angulo: "O som sombrio de Memphis e a arte de samplear atmosferas cinematográficas"
+      - tipo: "wikipedia"
+        alvo: "Déjà vu"
+        idioma: "pt"
+        angulo: "Falhas da memória, percepção e a sensação de realidade deslocada"
+    palavras_chave_fallback:
+      - "Sampling (música)"
+      - "Déjà vu"
+      - "Solipsismo"
+    termos_bloqueados:
+      - "Vanilla Sky"
+      - "Abre los ojos"
+      - "Cameron Crowe"
+      - "Criogenia"
+
+  - semana: 39
+    tema: "Eastern European Cinema"
+    filme:
+      titulo: "Andrei Rublev"
+      ano: 1966
+      diretor: "Andrei Tarkovsky"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Ícone (arte)"
+        idioma: "pt"
+        angulo: "A pintura sacra ortodoxa, o ouro, a madeira e a teologia da imagem"
+      - tipo: "wikipedia"
+        alvo: "Bellfounding"
+        idioma: "en"
+        angulo: "O ofício medieval da fundição de sinos de bronze"
+    palavras_chave_fallback:
+      - "Ícone (arte)"
+      - "Principado de Moscou"
+      - "Cinema da União Soviética"
+    termos_bloqueados:
+      - "Andrei Rublev"
+      - "Andrei Tarkovsky"
+      - "Tarkóvski"
+
+  - semana: 40
+    tema: "The Monstrous Femme"
+    filme:
+      titulo: "Aliens"
+      ano: 1986
+      diretor: "James Cameron"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Eussocialidade"
+        idioma: "pt"
+        angulo: "A biologia das colmeias, rainhas e superorganismos na natureza"
+      - tipo: "wikipedia"
+        alvo: "H. R. Giger"
+        idioma: "pt"
+        angulo: "A estética biomecânica entre o orgânico, o industrial e o pesadelo"
+    palavras_chave_fallback:
+      - "Eussocialidade"
+      - "H. R. Giger"
+      - "Parasitoide"
+    termos_bloqueados:
+      - "Aliens"
+      - "O Resgate"
+      - "Ellen Ripley"
+      - "Xenomorfo"
+
+  - semana: 41
+    tema: "Gothic"
+    filme:
+      titulo: "Resurrection"
+      ano: 2025
+      diretor: "Bi Gan"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Slow cinema"
+        idioma: "en"
+        angulo: "Planos-sequência hipnóticos, tempo dilatado e cinema contemplativo contemporâneo"
+      - tipo: "wikipedia"
+        alvo: "Sonho lúcido"
+        idioma: "pt"
+        angulo: "A fronteira entre vigília, memória e arquitetura onírica"
+    palavras_chave_fallback:
+      - "Plano-sequência"
+      - "Ficção gótica"
+      - "Cinema da China"
+    termos_bloqueados:
+      - "Resurrection"
+      - "Kuang ye shi dai"
+      - "Bi Gan"
+
+  - semana: 42
+    tema: "Claustrophobic"
+    filme:
+      titulo: "The Man from Earth"
+      ano: 2007
+      diretor: "Richard Schenkman"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Experimento mental"
+        idioma: "pt"
+        angulo: "A força filosófica e narrativa de uma única hipótese levada às últimas consequências"
+      - tipo: "wikipedia"
+        alvo: "Maiêutica"
+        idioma: "pt"
+        angulo: "O diálogo investigativo e o debate em sala fechada como motor dramático"
+    palavras_chave_fallback:
+      - "Experimento mental"
+      - "História oral"
+      - "Paleolítico Superior"
+    termos_bloqueados:
+      - "The Man from Earth"
+      - "O Homem da Terra"
+      - "John Oldman"
+
+  - semana: 43
+    tema: "Bill Hader Recommendation"
+    filme:
+      titulo: "All That Jazz"
+      ano: 1979
+      diretor: "Bob Fosse"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Teatro musical"
+        idioma: "pt"
+        angulo: "Coreografia, exaustão física e a linha tênue entre palco e vida real"
+      - tipo: "wikipedia"
+        alvo: "Vaudeville"
+        idioma: "pt"
+        angulo: "As raízes populares do espetáculo de variedades americano"
+    palavras_chave_fallback:
+      - "Vaudeville"
+      - "Dança jazz"
+      - "Federico Fellini"
+    termos_bloqueados:
+      - "All That Jazz"
+      - "O Show Deve Continuar"
+      - "Bob Fosse"
+      - "Joe Gideon"
+
+  - semana: 44
+    tema: "Erotica Cinema directed by Women"
+    filme:
+      titulo: "Take This Waltz"
+      ano: 2011
+      diretor: "Sarah Polley"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Leonard Cohen"
+        idioma: "pt"
+        angulo: "Poesia, desejo, melancolia e a valsa que atravessa o universo do filme"
+      - tipo: "wikipedia"
+        alvo: "Limerence"
+        idioma: "en"
+        angulo: "A psicologia do encantamento súbito diante da rotina afetiva"
+    palavras_chave_fallback:
+      - "Leonard Cohen"
+      - "Toronto"
+      - "Limerência"
+    termos_bloqueados:
+      - "Take This Waltz"
+      - "Entre o Amor e a Paixão"
+      - "Sarah Polley"
+
+  - semana: 45
+    tema: "Science Gone Wrong"
+    filme:
+      titulo: "Coherence"
+      ano: 2013
+      diretor: "James Ward Byrkit"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Interpretação de muitos mundos"
+        idioma: "pt"
+        angulo: "A ramificação quântica da realidade proposta por Hugh Everett"
+      - tipo: "wikipedia"
+        alvo: "Gato de Schrödinger"
+        idioma: "pt"
+        angulo: "Superposição, observação e o paradoxo mais famoso da mecânica quântica"
+    palavras_chave_fallback:
+      - "Interpretação de muitos mundos"
+      - "Decoerência quântica"
+      - "Cometa"
+    termos_bloqueados:
+      - "Coherence"
+      - "Coerência"
+      - "James Ward Byrkit"
+
+  - semana: 46
+    tema: "Musicals After Dark"
+    filme:
+      titulo: "Phantom of the Paradise"
+      ano: 1974
+      diretor: "Brian De Palma"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Glam rock"
+        idioma: "pt"
+        angulo: "Teatralidade, brilho, androginia e excesso no rock dos anos 1970"
+      - tipo: "wikipedia"
+        alvo: "Fausto"
+        idioma: "pt"
+        angulo: "O mito do pacto pela glória artística e pela juventude eterna"
+    palavras_chave_fallback:
+      - "Glam rock"
+      - "Ópera rock"
+      - "Fausto"
+    termos_bloqueados:
+      - "Phantom of the Paradise"
+      - "O Fantasma do Paraíso"
+      - "Brian De Palma"
+      - "Winslow Leach"
+
+  - semana: 47
+    tema: "Movie within a Movie"
+    filme:
+      titulo: "The Disaster Artist"
+      ano: 2017
+      diretor: "James Franco"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Ed Wood"
+        idioma: "pt"
+        angulo: "O entusiasmo inabalável e a poesia involuntária do cinema 'tão ruim que é bom'"
+      - tipo: "wikipedia"
+        alvo: "Outsider art"
+        idioma: "en"
+        angulo: "Criadores autodidatas fora de qualquer convenção técnica ou industrial"
+    palavras_chave_fallback:
+      - "Ed Wood"
+      - "Filme cult"
+      - "Arte bruta"
+    termos_bloqueados:
+      - "The Disaster Artist"
+      - "Artista do Desastre"
+      - "Tommy Wiseau"
+      - "The Room"
+
+  - semana: 48
+    tema: "Doomcore Cinema"
+    filme:
+      titulo: "Enemy"
+      ano: 2013
+      diretor: "Denis Villeneuve"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Doppelgänger"
+        idioma: "pt"
+        angulo: "O duplo fantasmagórico na literatura, na psicologia e no mito"
+      - tipo: "wikipedia"
+        alvo: "Arquitetura brutalista"
+        idioma: "pt"
+        angulo: "Concreto opressivo, geometria monumental e alienação urbana"
+    palavras_chave_fallback:
+      - "Doppelgänger"
+      - "Arquitetura brutalista"
+      - "José Saramago"
+    termos_bloqueados:
+      - "Enemy"
+      - "O Homem Duplicado"
+      - "Denis Villeneuve"
+
+  - semana: 49
+    tema: "Hopecore Cinema"
+    filme:
+      titulo: "Speed Racer"
+      ano: 2008
+      diretor: "Lana Wachowski & Lilly Wachowski"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Pop art"
+        idioma: "pt"
+        angulo: "Cores primárias, velocidade gráfica e a celebração da cultura visual de massa"
+      - tipo: "wikipedia"
+        alvo: "Tatsuo Yoshida"
+        idioma: "en"
+        angulo: "O pioneiro do anime japonês e a estética cinética dos anos 1960"
+    palavras_chave_fallback:
+      - "Pop art"
+      - "Anime"
+      - "Automobilismo"
+    termos_bloqueados:
+      - "Speed Racer"
+      - "Mach GoGoGo"
+      - "Wachowski"
+
+  - semana: 50
+    tema: "Ethel Cain Coded"
+    filme:
+      titulo: "Jennifer's Body"
+      ano: 2009
+      diretor: "Karyn Kusama"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Gótico sulista"
+        idioma: "pt"
+        angulo: "Cidades pequenas, decadência americana, religião e horror íntimo"
+      - tipo: "wikipedia"
+        alvo: "Súcubo"
+        idioma: "pt"
+        angulo: "A figura mitológica da sedução predatória ao longo dos séculos"
+    palavras_chave_fallback:
+      - "Gótico sulista"
+      - "Súcubo"
+      - "Emo (gênero musical)"
+    termos_bloqueados:
+      - "Jennifer's Body"
+      - "Garota Infernal"
+      - "Karyn Kusama"
+
+  - semana: 51
+    tema: "Horny Christmas"
+    filme:
+      titulo: "Jerry Maguire"
+      ano: 1996
+      diretor: "Cameron Crowe"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Sports agent"
+        idioma: "en"
+        angulo: "Os bastidores bilionários e a ética turbulenta do agenciamento esportivo nos EUA"
+      - tipo: "wikipedia"
+        alvo: "Comédia dramática"
+        idioma: "pt"
+        angulo: "O equilíbrio entre cinismo corporativo e sinceridade sentimental no cinema dos anos 1990"
+    palavras_chave_fallback:
+      - "Agente esportivo"
+      - "Futebol americano"
+      - "Anos 1990"
+    termos_bloqueados:
+      - "Jerry Maguire"
+      - "A Grande Virada"
+      - "Rod Tidwell"
+
+  - semana: 52
+    tema: "Hater Club Movie Challenge Favorites Vault"
+    filme:
+      titulo: "Walker"
+      ano: 1987
+      diretor: "Alex Cox"
+    fontes_curadas:
+      - tipo: "wikipedia"
+        alvo: "Destino Manifesto"
+        idioma: "pt"
+        angulo: "A ideologia expansionista do século XIX nos Estados Unidos"
+      - tipo: "wikipedia"
+        alvo: "Filibuster (military)"
+        idioma: "en"
+        angulo: "As expedições militares privadas na América Central do século XIX"
+    palavras_chave_fallback:
+      - "Destino Manifesto"
+      - "História da Nicarágua"
+      - "Anacronismo"
+    termos_bloqueados:
+      - "Walker"
+      - "Alex Cox"
+      - "William Walker"

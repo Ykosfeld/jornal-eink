@@ -54,6 +54,14 @@ math, .mwe-math-element { font-size: 1em; page-break-inside: avoid; break-inside
 .caso-aita h3 { font-size: 1.05em; font-style: italic; margin: 0.3em 0 0.8em; text-indent: 0; }
 .caso-aita h4 { font-size: 0.95em; text-transform: uppercase; letter-spacing: 0.05em; margin: 1em 0 0.3em; text-indent: 0; }
 .ponte-transicao { font-style: italic; margin: 1.2em 0; text-indent: 0; }
+
+/* Feature Cinema Clima — Sessão da Semana */
+.cinema-clima-header { margin: 0 0 0.7em; padding: 0.6em 0.8em; border: 1px solid #000; text-indent: 0; page-break-inside: avoid; break-inside: avoid; }
+.cinema-clima-tag { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.08em; font-weight: bold; margin: 0 0 0.4em; text-indent: 0; }
+.cinema-clima-tema, .cinema-clima-filme { font-size: 0.95em; margin: 0.2em 0; text-indent: 0; }
+.cinema-clima-angulo { font-size: 0.85em; font-style: italic; margin: 0.3em 0 0; text-indent: 0; }
+.cinema-clima-divisor { border: 0; border-top: 1px solid #000; margin: 0.4em 0 0.9em; }
+.cinema-clima-aviso { font-style: italic; margin-top: 0.5em; text-indent: 0; text-align: center; }
 """
 
 
@@ -77,6 +85,14 @@ def _corpo_item(it, n, livro=None):
                                      media_type="image/jpeg", content=it["imagem"]["bytes"]))
         img_html = (f'<p class="imagem"><img src="{nome_img}" '
                     f'alt="{html.escape(it["titulo"], quote=True)}"/></p>')
+    if it.get("cabecalho_proprio"):
+        corpo_html = it["html"]
+        if img_html:
+            if "</h1>" in corpo_html:
+                corpo_html = corpo_html.replace("</h1>", f"</h1>{img_html}", 1)
+            else:
+                corpo_html = img_html + corpo_html
+        return f'{nota}{corpo_html}<p class="fonte">{it["credito"]}</p>'
     return (f'<p class="tema">{html.escape(it["rotulo"])}</p><h1>{html.escape(it["titulo"])}</h1>'
              f'{nota}{img_html}{it["html"]}<p class="fonte">{it["credito"]}</p>')
 

@@ -143,6 +143,39 @@ class TestPainel(unittest.TestCase):
         self.assertIn(".tag-tipo.fofoca", html_out)
         self.assertIn('data-tipo="fofoca"', html_out)
 
+    def test_suporte_cinema_clima_no_painel(self):
+        itens_raw = [{
+            "tipo": "cinema_clima",
+            "titulo": "California water wars",
+            "fonte": "Wikipédia (en)",
+            "url": "https://en.wikipedia.org/wiki/California_water_wars",
+            "data": "2027-01-03",
+            "semana": 1,
+            "filme": "Chinatown",
+            "pageid": 888,
+            "lang": "en",
+        }]
+        self.caminho_hist.write_text(json.dumps(itens_raw), encoding="utf-8")
+        itens = coletar_historico(self.caminho_hist)
+        self.assertEqual(len(itens), 1)
+        self.assertEqual(itens[0]["tema"], "Sem. 1 · Chinatown")
+
+        rel = [{
+            "data": "2027-01-03",
+            "numero_edicao": 15,
+            "secoes": [],
+            "cinema_clima": {
+                "semana": 1,
+                "filme": "Chinatown (1974)",
+                "nivel": "curado",
+                "fonte": "Wikipédia (en)",
+            },
+        }]
+        html_out = renderizar_painel_html(rel, itens, {"titulo": "Jornal"})
+        self.assertIn(".tag-tipo.cinema_clima", html_out)
+        self.assertIn('data-tipo="cinema_clima"', html_out)
+        self.assertIn("Chinatown (1974)", html_out)
+
 
 if __name__ == "__main__":
     unittest.main()
