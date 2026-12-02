@@ -1,0 +1,190 @@
+{
+ "data": "2026-11-29",
+ "gerado_em": "2026-11-29T15:03:39+00:00",
+ "numero_edicao": 9,
+ "arquivo": "jornal_2026-11-29.epub",
+ "secoes": [
+  {
+   "nome": "Almanaque",
+   "ordem": "sequencial",
+   "itens": 1,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "almanaque",
+     "itens": 1,
+     "motivo": null
+    }
+   ]
+  },
+  {
+   "nome": "Escolha do Editor",
+   "ordem": "sequencial",
+   "itens": 2,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "editor",
+     "itens": 2,
+     "motivo": null
+    }
+   ]
+  },
+  {
+   "nome": "Atualidades",
+   "ordem": "sequencial",
+   "itens": 4,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "noticias",
+     "itens": 4,
+     "motivo": null
+    }
+   ]
+  },
+  {
+   "nome": "Cultura",
+   "ordem": "intercalar",
+   "itens": 4,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "Música",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Música clássica",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Cinema",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Arte",
+     "itens": 1,
+     "motivo": null
+    }
+   ]
+  },
+  {
+   "nome": "Ciência",
+   "ordem": "sequencial",
+   "itens": 5,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "Matemática",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Física",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Astronomia",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Ciências",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Aves",
+     "itens": 1,
+     "motivo": null
+    }
+   ]
+  },
+  {
+   "nome": "Tecnologia",
+   "ordem": "sequencial",
+   "itens": 2,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "Computação",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Video games",
+     "itens": 1,
+     "motivo": null
+    }
+   ]
+  },
+  {
+   "nome": "Deutsch üben",
+   "ordem": "sequencial",
+   "itens": 2,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "dw",
+     "itens": 2,
+     "motivo": null
+    }
+   ]
+  },
+  {
+   "nome": "Tribunal do Cotidiano",
+   "ordem": "sequencial",
+   "itens": 0,
+   "vazia": true,
+   "fontes": [
+    {
+     "fonte": "fofocas",
+     "itens": 0,
+     "motivo": "HTTP 404 no Reddit"
+    }
+   ]
+  },
+  {
+   "nome": "Sessão da Semana",
+   "ordem": "sequencial",
+   "itens": 0,
+   "vazia": true,
+   "fontes": [
+    {
+     "fonte": "cinema_clima",
+     "itens": 0,
+     "motivo": "temporada 2027 ainda não iniciada ou fora do período"
+    }
+   ]
+  }
+ ],
+ "fontes_sem_item": [
+  {
+   "secao": "Tribunal do Cotidiano",
+   "fonte": "fofocas",
+   "motivo": "HTTP 404 no Reddit"
+  },
+  {
+   "secao": "Sessão da Semana",
+   "fonte": "cinema_clima",
+   "motivo": "temporada 2027 ainda não iniciada ou fora do período"
+  }
+ ],
+ "qualidade": {
+  "backend": "liftwing",
+  "classe_minima": "C",
+  "avaliados": 39,
+  "aprovados": 24,
+  "reprovados": 15,
+  "falhas": 0,
+  "disjuntor_acionado": false,
+  "sem_filtro": []
+ },
+ "arquivados": [
+  "jornal_2026-11-22.epub"
+ ]
+}

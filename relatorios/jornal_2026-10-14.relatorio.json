@@ -1,0 +1,167 @@
+{
+ "data": "2026-10-14",
+ "gerado_em": "2026-10-14T20:15:27+00:00",
+ "numero_edicao": 2,
+ "arquivo": "jornal_2026-10-14.epub",
+ "secoes": [
+  {
+   "nome": "Almanaque",
+   "ordem": "sequencial",
+   "itens": 1,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "almanaque",
+     "itens": 1,
+     "motivo": null
+    }
+   ]
+  },
+  {
+   "nome": "Escolha do Editor",
+   "ordem": "sequencial",
+   "itens": 0,
+   "vazia": true,
+   "fontes": [
+    {
+     "fonte": "editor",
+     "itens": 0,
+     "motivo": "fila vazia ou links com falha"
+    }
+   ]
+  },
+  {
+   "nome": "Atualidades",
+   "ordem": "sequencial",
+   "itens": 4,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "noticias",
+     "itens": 4,
+     "motivo": null
+    }
+   ]
+  },
+  {
+   "nome": "Cultura",
+   "ordem": "intercalar",
+   "itens": 4,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "Música",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Música clássica",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Cinema",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Arte",
+     "itens": 1,
+     "motivo": null
+    }
+   ]
+  },
+  {
+   "nome": "Ciência",
+   "ordem": "sequencial",
+   "itens": 3,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "Matemática",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Física",
+     "itens": 0,
+     "motivo": "esgotada"
+    },
+    {
+     "fonte": "Astronomia",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Ciências",
+     "itens": 0,
+     "motivo": "esgotada"
+    },
+    {
+     "fonte": "Aves",
+     "itens": 1,
+     "motivo": null
+    }
+   ]
+  },
+  {
+   "nome": "Tecnologia",
+   "ordem": "sequencial",
+   "itens": 2,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "Computação",
+     "itens": 1,
+     "motivo": null
+    },
+    {
+     "fonte": "Video games",
+     "itens": 1,
+     "motivo": null
+    }
+   ]
+  },
+  {
+   "nome": "Deutsch üben",
+   "ordem": "sequencial",
+   "itens": 3,
+   "vazia": false,
+   "fontes": [
+    {
+     "fonte": "dw",
+     "itens": 3,
+     "motivo": null
+    }
+   ]
+  }
+ ],
+ "fontes_sem_item": [
+  {
+   "secao": "Escolha do Editor",
+   "fonte": "editor",
+   "motivo": "fila vazia ou links com falha"
+  },
+  {
+   "secao": "Ciência",
+   "fonte": "Física",
+   "motivo": "esgotada"
+  },
+  {
+   "secao": "Ciência",
+   "fonte": "Ciências",
+   "motivo": "esgotada"
+  }
+ ],
+ "qualidade": {
+  "backend": "liftwing",
+  "classe_minima": "C",
+  "avaliados": 20,
+  "aprovados": 10,
+  "reprovados": 10,
+  "falhas": 0,
+  "disjuntor_acionado": false,
+  "sem_filtro": []
+ },
+ "arquivados": []
+}
