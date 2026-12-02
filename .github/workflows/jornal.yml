@@ -1,0 +1,186 @@
+name: Gerar Jornal (Viagem)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jornal-viagem
+  cancel-in-progress: false
+
+env:
+  TZ: America/Sao_Paulo
+
+jobs:
+  gerar-edicao:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Checkout do histórico e relatórios (viagem)
+        uses: actions/checkout@v4
+        with:
+          ref: viagem
+          path: _estado
+          fetch-depth: 1
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar fontes e dependências
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-dejavu-core
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Restaurar estado e gerar config sem Escolha do Editor
+        run: |
+          if [ -f _estado/historico.json ]; then
+            cp _estado/historico.json historico.json
+          fi
+          if [ -d _estado/relatorios ]; then
+            mkdir -p relatorios
+            cp -r _estado/relatorios/. relatorios/
+          fi
+
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import yaml
+          from src.layout import layout_padrao
+
+          cfg = yaml.safe_load(Path("config.yaml").read_text(encoding="utf-8"))
+          cfg["saida"] = "saida"
+          brutas = cfg.get("secoes") or layout_padrao(cfg)
+          secoes = []
+          for sec in brutas:
+              fontes = [f for f in sec.get("fontes", []) if f != "editor"]
+              if fontes:
+                  secoes.append({**sec, "fontes": fontes})
+          cfg["secoes"] = secoes
+
+          destino = Path(os.environ["RUNNER_TEMP"]) / "config.actions.yaml"
+          destino.write_text(
+              yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False),
+              encoding="utf-8",
+          )
+          PY
+
+          python main.py --config "$RUNNER_TEMP/config.actions.yaml" --validar-layout
+
+      - name: Gerar edição do jornal
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          WIKIMEDIA_API_TOKEN: ${{ secrets.WIKIMEDIA_API_TOKEN }}
+        run: |
+          python main.py --config "$RUNNER_TEMP/config.actions.yaml"
+
+      - name: Localizar epub e preparar resumo
+        id: epub
+        run: |
+          shopt -s nullglob
+          epubs=(saida/jornal_*.epub)
+          if [ "${#epubs[@]}" -eq 0 ]; then
+            echo "Nenhum arquivo .epub encontrado em saida/." >&2
+            exit 1
+          fi
+          EPUB="${epubs[0]}"
+          BASE="$(basename "$EPUB" .epub)"
+          DATA="${BASE#jornal_}"
+          echo "caminho=$EPUB" >> "$GITHUB_OUTPUT"
+          echo "data=$DATA" >> "$GITHUB_OUTPUT"
+          echo "tag=viagem-${DATA}" >> "$GITHUB_OUTPUT"
+
+          python - "$DATA" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          data = sys.argv[1]
+          rel_path = Path("relatorios") / f"jornal_{data}.relatorio.json"
+          linhas = [f"## Jornal e-Ink — {data}", ""]
+          if rel_path.is_file():
+              rel = json.loads(rel_path.read_text(encoding="utf-8"))
+              num = rel.get("numero_edicao")
+              if num is not None:
+                  linhas[0] = f"## Jornal e-Ink — Nº {num} ({data})"
+              for sec in rel.get("secoes", []):
+                  if sec.get("vazia"):
+                      motivos = "; ".join(
+                          f"{f['fonte']}: {f.get('motivo') or 'sem itens'}"
+                          for f in sec.get("fontes", [])
+                      )
+                      linhas.append(f"- **{sec['nome']}**: vazia ({motivos})")
+                  else:
+                      linhas.append(f"- **{sec['nome']}**: {sec.get('itens', 0)} item(ns)")
+              q = rel.get("qualidade") or {}
+              if q.get("backend"):
+                  linhas.append("")
+                  linhas.append(
+                      f"Filtro `{q['backend']}` (mín. {q.get('classe_minima', '?')}): "
+                      f"{q.get('aprovados', 0)}/{q.get('avaliados', 0)} aprovados."
+                  )
+          else:
+              linhas.append(f"Edição gerada em {data}.")
+
+          texto = "\n".join(linhas) + "\n"
+          Path(os.environ["RUNNER_TEMP"], "release_notes.md").write_text(texto, encoding="utf-8")
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as fh:
+                  fh.write(texto)
+          PY
+
+      - name: Salvar histórico e relatórios na branch viagem
+        id: salvar_estado
+        run: |
+          cp historico.json _estado/historico.json
+          mkdir -p _estado/relatorios
+          cp -r relatorios/. _estado/relatorios/
+          cd _estado
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add historico.json relatorios/
+          if git diff --cached --quiet; then
+            echo "Sem alterações em historico.json ou relatorios/."
+          else
+            git commit -m "Edição viagem ${{ steps.epub.outputs.data }}"
+            git push origin HEAD:viagem
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Publicar Release com o epub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.epub.outputs.tag }}"
+          EPUB="${{ steps.epub.outputs.caminho }}"
+          DATA="${{ steps.epub.outputs.data }}"
+          NOTES="$RUNNER_TEMP/release_notes.md"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$EPUB" --clobber
+            gh release edit "$TAG" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" "$EPUB" \
+              --target "${{ steps.salvar_estado.outputs.sha }}" \
+              --title "Jornal e-Ink — ${DATA}" \
+              --notes-file "$NOTES"
+          fi
+
+      - name: Guardar backup como Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jornal-${{ steps.epub.outputs.data }}
+          path: ${{ steps.epub.outputs.caminho }}
+          retention-days: 30
